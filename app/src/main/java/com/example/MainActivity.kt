@@ -16,9 +16,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.game.L
 import com.example.screens.ChatScreen
+import com.example.screens.LobbyScreen
 import com.example.screens.MindScreen
 import com.example.screens.PlayersScreen
+import com.example.screens.RolesScreen
 import com.example.screens.SettingsScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.viewmodel.MafiaViewModel
@@ -61,7 +64,7 @@ fun MafiaAppRoot(viewModel: MafiaViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "🌙 Мафия · нейро",
+                        text = L.t("app"),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFe8e4f7),
@@ -79,7 +82,7 @@ fun MafiaAppRoot(viewModel: MafiaViewModel) {
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8fd3b0)),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Text(if (gamePaused) "▶ Продолжить" else "▶ Старт", color = Color(0xFF1a1530), fontWeight = FontWeight.Bold)
+                        Text(if (gamePaused) L.t("btn_resume") else L.t("btn_start"), color = Color(0xFF1a1530), fontWeight = FontWeight.Bold)
                     }
 
                     Button(
@@ -88,7 +91,7 @@ fun MafiaAppRoot(viewModel: MafiaViewModel) {
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF241f3d)),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Text(if (gamePaused) "▶ Дальше" else "⏸ Пауза", color = Color(0xFFe8e4f7))
+                        Text(if (gamePaused) "▶" else L.t("btn_pause"), color = Color(0xFFe8e4f7))
                     }
 
                     Button(
@@ -199,10 +202,36 @@ fun MafiaAppRoot(viewModel: MafiaViewModel) {
                     )
                 )
                 NavigationBarItem(
+                    selected = currentTab == "roles",
+                    onClick = { viewModel.setTab("roles") },
+                    icon = { Text("🎭", fontSize = 19.sp) },
+                    label = { Text(L.t("tab_roles"), fontSize = 10.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color(0xFFb9a7f5),
+                        selectedTextColor = Color(0xFFb9a7f5),
+                        unselectedIconColor = Color(0xFF8f89b0),
+                        unselectedTextColor = Color(0xFF8f89b0),
+                        indicatorColor = Color(0xFF2a2350)
+                    )
+                )
+                NavigationBarItem(
+                    selected = currentTab == "lobby",
+                    onClick = { viewModel.setTab("lobby") },
+                    icon = { Text("🌐", fontSize = 19.sp) },
+                    label = { Text(L.t("lobby"), fontSize = 10.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color(0xFFb9a7f5),
+                        selectedTextColor = Color(0xFFb9a7f5),
+                        unselectedIconColor = Color(0xFF8f89b0),
+                        unselectedTextColor = Color(0xFF8f89b0),
+                        indicatorColor = Color(0xFF2a2350)
+                    )
+                )
+                NavigationBarItem(
                     selected = currentTab == "api",
                     onClick = { viewModel.setTab("api") },
                     icon = { Text("⚙️", fontSize = 19.sp) },
-                    label = { Text("Настройки") },
+                    label = { Text(L.t("tab_settings"), fontSize = 10.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = Color(0xFFb9a7f5),
                         selectedTextColor = Color(0xFFb9a7f5),
@@ -219,6 +248,8 @@ fun MafiaAppRoot(viewModel: MafiaViewModel) {
                 "chat" -> ChatScreen(viewModel)
                 "pl" -> PlayersScreen(viewModel)
                 "mind" -> MindScreen(viewModel)
+                "roles" -> RolesScreen(viewModel)
+                "lobby" -> LobbyScreen(viewModel)
                 "api" -> SettingsScreen(viewModel)
             }
         }

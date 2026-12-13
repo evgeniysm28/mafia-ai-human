@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#12101c">
+<title>Мафия · нейро — вход в комнату</title>
+<style>
+:root{color-scheme:dark;--bg:#12101c;--card:#1c1830;--card2:#241f3d;--line:#322b58;--tx:#e8e4f7;--mut:#8f89b0;--lav:#b9a7f5;--rose:#f48fb8;--mint:#8fd3b0;--sky:#8ec5f2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#2a1f52 0,var(--bg) 60%);color:var(--tx);font:15px/1.5 Nunito,system-ui,-apple-system,sans-serif;min-height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:12px}
+header h1{flex:1;margin:0;font-size:16px;font-weight:800}
+.badge{font-size:12px;color:var(--mut);background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+main{flex:1;display:flex;flex-direction:column;gap:10px;padding:0 12px 12px;min-height:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.card h3{margin:0 0 8px;font-size:14px}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;color:var(--tx);background:var(--card);outline:0}
+input:focus,textarea:focus{border-color:var(--lav)}
+button{border:0;border-radius:999px;padding:9px 14px;font:700 14px inherit;background:var(--lav);color:#1a1530;cursor:pointer}
+button.s{background:var(--card2);color:var(--tx);border:1px solid var(--line)}
+button:disabled{opacity:.4}
+#feed{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:180px;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.bub{background:var(--card2);border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:7px 11px;max-width:88%;word-break:break-word}
+.bub b{display:block;font-size:11px;color:var(--mut)}
+.head{align-self:center;font-size:12px;font-weight:800;color:var(--lav);background:#2a2350;border-radius:999px;padding:3px 12px}
+.sys{align-self:center;font-size:13px;color:#f7b0cc;background:#3a2140;border-radius:12px;padding:5px 10px;text-align:center;max-width:94%}
+.chat{background:#1f1a38;border-style:dashed}
+#lobby{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.pill{flex:0 0 auto;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px 10px;font-size:12px}
+.pill.dead{opacity:.5;text-decoration:line-through}
+#players{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.rt{font-size:11px;font-weight:800}
+.rt-mafia{color:var(--rose)}.rt-city{color:var(--sky)}.rt-neutral{color:var(--mint)}
+#mic{border-radius:999px;padding:12px 16px;background:var(--mint);color:#1a1530;font-weight:800}
+#mic.live{background:var(--rose);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.st{font-size:12px;color:var(--mut)}
+.me{color:var(--mint)}
+#ask{display:none}
+#ask.on{display:block;border-color:var(--mint)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌙 Мафия · нейро</h1>
+  <span class="badge" id="room">комната —</span>
+  <span class="badge" id="conn">нет связи</span>
+</header>
+<main>
+  <div class="card" id="joinCard">
+    <h3>Вход в комнату</h3>
+    <div class="row" style="margin-bottom:8px">
+      <input id="nick" placeholder="Твоё имя" maxlength="24">
+      <button id="join" style="flex:0 0 auto">Войти</button>
+    </div>
+    <div class="st">Ты подключаешься к телефону-хосту в той же Wi-Fi сети. Партии считает хост, тебе достаются чат, голос и твоя роль.</div>
+  </div>
+
+  <div class="card" id="roleCard" style="display:none">
+    <h3 id="roleTitle">Твоя роль</h3>
+    <div class="st" id="roleText">Ожидание раздачи ролей…</div>
+  </div>
+
+  <div class="card" id="ask">
+    <h3 id="askTitle">Твой ход</h3>
+    <div class="st" id="askPrompt"></div>
+    <textarea id="askText" rows="2" placeholder="Что скажешь?" style="margin:6px 0"></textarea>
+    <div class="row" id="askButtons"></div>
+    <div class="st" id="askTimer"></div>
+  </div>
+
+  <div id="players"></div>
+  <div id="feed"></div>
+
+  <div class="card">
+    <h3>Лобби-чат <span class="st" id="lobbyWho"></span></h3>
+    <div id="lobby"></div>
+    <div class="row" style="margin-top:8px">
+      <input id="chatInput" placeholder="Сообщение людям…" maxlength="500">
+      <button id="chatSend" style="flex:0 0 auto">➤</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Голосовой чат</h3>
+    <div class="row">
+      <button id="mic" style="flex:0 0 auto">🎙 Говорить</button>
+      <span class="st" id="voiceWho">нажми и держи, чтобы говорить</span>
+    </div>
+    <div class="st" style="margin-top:6px">Голос идёт напрямую между людьми в комнате. ИИ не слушает.</div>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var room = (location.pathname.split('/room/')[1] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+  if (!room) room = (new URLSearchParams(location.search)).get('room') || '—';
+  document.getElementById('room').textContent = 'комната ' + room;
+
+  var ws = null, me = { id: '', name: '' }, timer = null, timeLeft = 0;
+  var micRec = null, micStream = null, micLive = false, audioQueue = 0;
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+  function setConn(text, ok) {
+    $('conn').textContent = text;
+    $('conn').style.color = ok ? '#8fd3b0' : '#f48fb8';
+  }
+
+  // ---------------------------------------------------------------- соединение
+  function connect(name) {
+    var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    try { ws = new WebSocket(proto + location.host + '/ws?room=' + encodeURIComponent(room)); }
+    catch (e) { setConn('нет связи', false); return; }
+
+    ws.onopen = function () {
+      setConn('в комнате', true);
+      send({ t: 'join', name: name });
+      $('joinCard').style.display = 'none';
+    };
+    ws.onclose = function () {
+      setConn('связь потеряна', false);
+      $('joinCard').style.display = '';
+    };
+    ws.onerror = function () { setConn('ошибка связи', false); };
+    ws.onmessage = function (ev) {
+      var msg;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      handle(msg);
+    };
+  }
+
+  function send(obj) {
+    if (!ws || ws.readyState !== 1) return;
+    try { ws.send(JSON.stringify(obj)); } catch (e) { }
+  }
+
+  // ---------------------------------------------------------------- обработка
+  function handle(msg) {
+    switch (msg.t) {
+      case 'hello':
+        me.id = msg.id; me.name = msg.name;
+        setConn('в комнате', true);
+        break;
+      case 'presence':
+        var names = (msg.humans || []).map(function (h) { return h.name + (h.id === me.id ? ' (ты)' : ''); });
+        $('lobbyWho').textContent = names.length ? '· ' + names.join(', ') : '';
+        break;
+      case 'chat':
+        addBubble(msg.name, msg.text, 'chat', msg.from === me.id);
+        break;
+      case 'sys':
+        addBubble('', msg.text, 'sys');
+        break;
+      case 'voice':
+        playVoice(msg.d);
+        $('voiceWho').textContent = 'говорит: ' + msg.name;
+        clearTimeout(window.__vw);
+        window.__vw = setTimeout(function () { $('voiceWho').textContent = 'нажми и держи, чтобы говорить'; }, 1200);
+        break;
+      case 'role':
+        $('roleCard').style.display = '';
+        $('roleTitle').textContent = 'Твоя роль: ' + msg.name;
+        $('roleText').textContent = 'Место №' + (msg.seat + 1) + '. Играй по своей роли, остальное — по логике партии.';
+        break;
+      case 'ask':
+        showAsk(msg);
+        break;
+      case 'state':
+        renderState(msg.state);
+        break;
+    }
+  }
+
+  function addBubble(who, text, kind, mine) {
+    var feed = $('feed');
+    var d = document.createElement('div');
+    if (kind === 'sys') { d.className = 'sys'; d.textContent = text; }
+    else if (kind === 'head') { d.className = 'head'; d.textContent = text; }
+    else {
+      d.className = 'bub' + (kind === 'chat' ? ' chat' : '');
+      d.innerHTML = (who ? '<b class="' + (mine ? 'me' : '') + '">' + esc(who) + (mine ? ' · ты' : '') + '</b>' : '') + esc(text);
+    }
+    feed.appendChild(d);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function renderState(state) {
+    if (!state) return;
+    try {
+      if (typeof state === 'string') state = JSON.parse(state);
+    } catch (e) { return; }
+
+    var ps = state.players || [];
+    var host = $('players');
+    host.innerHTML = '';
+    ps.forEach(function (p) {
+      var d = document.createElement('div');
+      d.className = 'pill' + (p.alive ? '' : ' dead');
+      var r = p.role ? '<span class="rt rt-' + (p.team || 'city') + '">(' + esc(p.role) + ')</span>' : '';
+      d.innerHTML = r + esc(p.name);
+      host.appendChild(d);
+    });
+
+    // лента партии: перерисовываем только если изменилась
+    var feed = state.feed || [];
+    var stamp = feed.length + '|' + (feed.length ? feed[feed.length - 1].text : '');
+    if (stamp !== window.__feedStamp) {
+      window.__feedStamp = stamp;
+      $('feed').innerHTML = '';
+      feed.slice(-60).forEach(function (e) {
+        addBubble(e.who, e.text, e.kind || 'msg');
+      });
+    }
+
+    if (state.you && state.you.roleName) {
+      $('roleCard').style.display = '';
+      $('roleTitle').textContent = 'Твоя роль: ' + state.you.roleName;
+      var notes = (state.you.notes || []).map(function (n) { return n.title + ': ' + (n.text || 'пусто'); }).join('\n');
+      $('roleText').textContent = (state.you.alive ? '' : 'Выбыл. ') + notes;
+    }
+  }
+
+  // ---------------------------------------------------------------- ход человека
+  function showAsk(msg) {
+    var box = $('ask');
+    box.classList.add('on');
+    $('askTitle').textContent = msg.kind === 'vote' ? '🗳 Твой голос' : '💬 Твоя речь';
+    $('askPrompt').textContent = msg.prompt || '';
+    $('askText').value = '';
+    $('askText').style.display = msg.kind === 'vote' ? 'none' : '';
+    var btns = $('askButtons');
+    btns.innerHTML = '';
+
+    if (msg.kind === 'vote') {
+      (msg.options || []).forEach(function (name) {
+        var b = document.createElement('button');
+        b.className = 's';
+        b.textContent = name;
+        b.onclick = function () { send({ t: 'vote', target: name }); hideAsk(); };
+        btns.appendChild(b);
+      });
+    } else {
+      var b = document.createElement('button');
+      b.textContent = 'Отправить речь';
+      b.onclick = function () {
+        var text = $('askText').value.trim();
+        if (!text) return;
+        send({ t: 'speech', text: text });
+        hideAsk();
+      };
+      btns.appendChild(b);
+    }
+
+    timeLeft = msg.sec || 45;
+    $('askTimer').textContent = 'осталось ' + timeLeft + ' с';
+    clearInterval(timer);
+    timer = setInterval(function () {
+      timeLeft--;
+      $('askTimer').textContent = 'осталось ' + timeLeft + ' с';
+      if (timeLeft <= 0) { hideAsk(); }
+    }, 1000);
+  }
+
+  function hideAsk() {
+    clearInterval(timer);
+    $('ask').classList.remove('on');
+  }
+
+  // ---------------------------------------------------------------- чат и голос
+  $('join').onclick = function () {
+    var name = $('nick').value.trim();
+    if (!name) { $('nick').focus(); return; }
+    connect(name);
+  };
+  $('nick').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('join').click(); });
+
+  function sendChat() {
+    var v = $('chatInput').value.trim();
+    if (!v) return;
+    send({ t: 'chat', text: v });
+    $('chatInput').value = '';
+  }
+  $('chatSend').onclick = sendChat;
+  $('chatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendChat(); });
+
+  function startMic() {
+    if (micLive) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      $('voiceWho').textContent = 'микрофон тут недоступен';
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      micStream = stream;
+      var mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+      try { micRec = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 24000 }) : new MediaRecorder(stream); }
+      catch (e) { micRec = new MediaRecorder(stream); }
+      micRec.ondataavailable = function (ev) {
+        if (!ev.data || !ev.data.size) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var b64 = String(fr.result).split(',')[1];
+          if (b64) send({ t: 'voice', d: b64 });
+        };
+        fr.readAsDataURL(ev.data);
+      };
+      micRec.start(350);
+      micLive = true;
+      $('mic').classList.add('live');
+      $('mic').textContent = '🔴 Говорю…';
+    }).catch(function () {
+      $('voiceWho').textContent = 'доступ к микрофону не дан';
+    });
+  }
+
+  function stopMic() {
+    if (!micLive) return;
+    try { if (micRec && micRec.state !== 'inactive') micRec.stop(); } catch (e) { }
+    try { if (micStream) micStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+    micRec = null; micStream = null; micLive = false;
+    $('mic').classList.remove('live');
+    $('mic').textContent = '🎙 Говорить';
+  }
+
+  function playVoice(b64) {
+    if (!b64) return;
+    try {
+      var bin = atob(b64);
+      var arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      var blob = new Blob([arr], { type: 'audio/webm' });
+      var a = new Audio(URL.createObjectURL(blob));
+      audioQueue++;
+      a.onended = function () { audioQueue--; URL.revokeObjectURL(a.src); };
+      a.play().catch(function () { audioQueue--; });
+    } catch (e) { }
+  }
+
+  var micBtn = $('mic');
+  ['mousedown', 'touchstart'].forEach(function (ev) {
+    micBtn.addEventListener(ev, function (e) { e.preventDefault(); startMic(); }, { passive: false });
+  });
+  ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(function (ev) {
+    micBtn.addEventListener(ev, function () { stopMic(); });
+  });
+
+  // первичное состояние до входа
+  fetch('/state').then(function (r) { return r.json(); }).then(renderState).catch(function () { });
+})();
+</script>
+</body>
+</html>

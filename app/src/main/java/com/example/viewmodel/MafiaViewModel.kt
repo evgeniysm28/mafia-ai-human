@@ -5,6 +5,13 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
+import com.example.game.Act
+import com.example.game.L
+import com.example.game.Roles
+import com.example.game.Team
+import com.example.net.Human
+import com.example.net.LanServer
+import com.example.net.NetUtil
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.*
@@ -16,6 +23,14 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
+
+/** Сообщение лобби-чата (люди + хост), вне партии. */
+data class ChatLine(
+    val at: String,
+    val who: String,
+    val text: String,
+    val mine: Boolean
+)
 
 data class DiagLogItem(
     val time: String,
@@ -97,6 +112,28 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
     val sysOn = MutableStateFlow("0")
     val sysP = MutableStateFlow("")
 
+    // Язык, раздача ролей и сеть
+    val lang = MutableStateFlow("ru")
+    val dist = MutableStateFlow("balanced") // balanced | madness | manual
+    val pickedRoles = MutableStateFlow<List<String>>(emptyList())
+    val humansPlay = MutableStateFlow("1")
+    val serverPort = MutableStateFlow("8080")
+
+    private val _serverOn = MutableStateFlow(false)
+    val serverOn: StateFlow<Boolean> = _serverOn.asStateFlow()
+
+    private val _serverUrl = MutableStateFlow("")
+    val serverUrl: StateFlow<String> = _serverUrl.asStateFlow()
+
+    private val _serverMsg = MutableStateFlow("")
+    val serverMsg: StateFlow<String> = _serverMsg.asStateFlow()
+
+    private val _humans = MutableStateFlow<List<Human>>(emptyList())
+    val humans: StateFlow<List<Human>> = _humans.asStateFlow()
+
+    private val _lobby = MutableStateFlow<List<ChatLine>>(emptyList())
+    val lobby: StateFlow<List<ChatLine>> = _lobby.asStateFlow()
+
     // Providers & Roster
     private val _providers = MutableStateFlow<List<ProviderConfig>>(emptyList())
     val providers: StateFlow<List<ProviderConfig>> = _providers.asStateFlow()
@@ -125,6 +162,15 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
     val modelFilter = MutableStateFlow("")
     val providerStatus = MutableStateFlow("")
     val cacheTestResult = MutableStateFlow("")
+
+    // Люди в сети
+    private var server: LanServer? = null
+    private var roomCode: String = ""
+    private val humanSeats = mutableMapOf<Int, String>()
+    private val speechWait = mutableMapOf<String, CompletableDeferred<String>>()
+    private val voteWait = mutableMapOf<String, CompletableDeferred<String>>()
+    private var dictShot = false
+    private var finalReview = ""
 
     // Game runtime state
     private var day = 0
@@ -162,6 +208,15 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         showTh.value = prefs.getString("showTh", "open") ?: "open"
         sysOn.value = prefs.getString("sysOn", "0") ?: "0"
         sysP.value = prefs.getString("sysP", "") ?: ""
+        lang.value = prefs.getString("lang", "ru") ?: "ru"
+        dist.value = prefs.getString("dist", "balanced") ?: "balanced"
+        humansPlay.value = prefs.getString("humansPlay", "1") ?: "1"
+        serverPort.value = prefs.getString("serverPort", "8080") ?: "8080"
+        val picked = prefs.getString("pickedRoles", null)
+        if (picked != null) {
+            pickedRoles.value = picked.split(",").filter { it.isNotBlank() }
+        }
+        L.lang = lang.value
     }
 
     fun saveSettings() {
@@ -181,6 +236,11 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
             putString("showTh", showTh.value)
             putString("sysOn", sysOn.value)
             putString("sysP", sysP.value)
+            putString("lang", lang.value)
+            putString("dist", dist.value)
+            putString("humansPlay", humansPlay.value)
+            putString("serverPort", serverPort.value)
+            putString("pickedRoles", pickedRoles.value.joinToString(","))
             apply()
         }
     }
@@ -286,6 +346,43 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
             _providers.value = list
             saveProvidersState()
         }
+    }
+
+    /** Флаги провайдера (включая max_completion_tokens, которого раньше не было в UI). */
+    fun updateProviderFlags(noTemp: Boolean, noSys: Boolean, clearCache: Boolean, mct: Boolean) {
+        val list = _providers.value.toMutableList()
+        if (list.indices.contains(_curProvIdx.value)) {
+            val p = list[_curProvIdx.value]
+            p.noTemp = noTemp
+            p.noSys = noSys
+            p.clearCache = clearCache
+            p.mct = mct
+            _providers.value = list
+            saveProvidersState()
+        }
+    }
+
+    /** Перенос модели к другому провайдеру: ссылки в пуле и анкетах обновляются сами. */
+    fun moveModelToProvider(model: String, targetProvId: String) {
+        val list = _providers.value.toMutableList()
+        val cur = list.getOrNull(_curProvIdx.value) ?: return
+        val target = list.find { it.id == targetProvId } ?: return
+        if (cur.id == target.id) return
+        val from = cur.id + "|" + model
+        val to = target.id + "|" + model
+        cur.custom.remove(model)
+        cur.fetched.remove(model)
+        if (!cur.hidden.contains(model)) cur.hidden.add(model)
+        target.hidden.remove(model)
+        if (!target.custom.contains(model)) target.custom.add(model)
+        if (_mainModel.value == from) _mainModel.value = to
+        _pool.value = _pool.value.map { if (it == from) to else it }
+        val roster = _roster.value.toMutableList()
+        roster.forEach { if (it.model == from) it.model = to }
+        _roster.value = roster
+        _providers.value = list
+        saveRosterState()
+        saveProvidersState()
     }
     fun addProvider() {
         val list = _providers.value.toMutableList()
@@ -418,23 +515,21 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
     // --- Game Engine ---
     fun startNewGame() {
         val lines = _roster.value.filter { it.on }
-        if (lines.size !in 5..10) {
-            _statusText.value = "Нужно от 5 до 10 активных игроков."
+        if (lines.size !in Roles.MIN_PLAYERS..Roles.MAX_PLAYERS) {
+            _statusText.value = L.t("need_players")
             return
         }
 
         val n = lines.size
-        val m = if (n >= 9) 3 else if (n >= 6) 2 else 1
-        val donEnabled = donSetting.value == "1" && m >= 2
-
-        val mafiaCount = m - (if (donEnabled) 1 else 0)
-        val roles = mutableListOf<String>()
-        repeat(mafiaCount) { roles.add("mafia") }
-        if (donEnabled) roles.add("don")
-        roles.add("sheriff")
-        roles.add("doctor")
-        repeat(n - m - 2) { roles.add("citizen") }
-        roles.shuffle()
+        val donEnabled = donSetting.value == "1"
+        val roles: List<String> = when (dist.value) {
+            "madness" -> Roles.madness(n)
+            "manual" -> Roles.manual(n, pickedRoles.value)
+            else -> Roles.balanced(n, donEnabled)
+        }
+        dictShot = false
+        finalReview = ""
+        humanSeats.clear()
 
         val newPlayers = lines.mapIndexed { index, l ->
             Player(
@@ -469,14 +564,36 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         _shownCount.value = 0
         lastSaveName = null
 
-        // Give mafia knowledge
-        val mafias = newPlayers.filter { it.role == "mafia" || it.role == "don" }
+        // Люди занимают места ИИ, если это включено в настройках
+        if (humansPlay.value == "1") {
+            val hs = _humans.value
+            hs.take(newPlayers.size).forEachIndexed { i, h ->
+                val idx = newPlayers.size - 1 - i
+                if (idx >= 0) {
+                    val occupant = newPlayers[idx]
+                    occupant.name = h.name
+                    humanSeats[occupant.id] = h.id
+                    h.seat = occupant.id
+                    h.roleId = occupant.role
+                    server?.sendRole(h.id, occupant.role, roleLabel(occupant.role), occupant.id)
+                }
+            }
+        }
+
+        // Мафия знает напарников
+        val mafias = newPlayers.filter { Roles.isMafiaLike(it.role) }
         mafias.forEach { p ->
             val partners = mafias.filter { it != p }.map { it.name }
             if (partners.isNotEmpty()) {
-                p.known.add("Твои напарники по мафии: ${partners.joinToString(", ")}.")
+                val head = when (L.lang) {
+                    "en" -> "Your mafia partners: "
+                    "uk" -> "Твої напарники з мафії: "
+                    else -> "Твои напарники по мафии: "
+                }
+                p.known.add(head + partners.joinToString(", ") + ".")
             }
         }
+        publishState()
 
         activeCallJob = viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -547,11 +664,49 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
             for (p in order) {
                 if (stopRequested) return
                 checkPause()
-                val res = askAi(p, speechTask(p, r, roundsCount), "speech")
+                val task = speechTask(p, r, roundsCount)
+                val humanId = humanSeats[p.id]
+                if (humanId != null) {
+                    val text = awaitHuman(humanId, "speech", task, emptyList())
+                    sayMsg(p.id, p.name, text.ifBlank { L.t("human_timeout") }, true)
+                    continue
+                }
+                val res = askAi(p, task, "speech")
                 parseAndApplyNotes(p, res)
                 val text = res?.speech?.trim().takeIf { !it.isNullOrBlank() } ?: "[нет ответа от модели]"
                 sayMsg(p.id, p.name, text, true)
             }
+        }
+
+        // Диктатор: один раз за игру стреляет днём, голосование этого дня отменяется
+        val dictator = aliveP.find { it.role == "dictator" && it.alive }
+        if (dictator != null && !dictShot) {
+            dictShot = true
+            val opts = aliveP.filter { it != dictator && it.alive }
+            if (opts.isNotEmpty()) {
+                val lead = "Ты диктатор: один раз за игру стреляешь днём. В кого? Варианты: " + opts.joinToString(", ") { it.name }
+                val picker = humanSeats[dictator.id]
+                val answer = if (picker != null) {
+                    awaitHuman(picker, "vote", lead, opts.map { it.name })
+                } else {
+                    val res = askAi(dictator, "$lead.\nФормат: {\"target\":\"Имя\",\"reason\":\"почему\",\"diary\":\"заметка\"}", null)
+                    parseAndApplyNotes(dictator, res)
+                    res?.target ?: ""
+                }
+                val picked = findByName(answer, opts) ?: opts.randomOrNull()
+                if (picked != null) {
+                    picked.alive = false
+                    picked.dead = "день $day (выстрел диктатора)"
+                    saySys(L.t("dictator_shot") + picked.name + " (" + roleName(picked.role) + ")")
+                    if (Roles.def(picked.role).act == Act.REVENGE && dictator.alive) {
+                        dictator.alive = false
+                        dictator.dead = "день $day (месть)"
+                        saySys("${dictator.name} — ${roleName(dictator.role)} ✝")
+                    }
+                }
+            }
+            publishState()
+            return
         }
 
         sayHead("🗳 Голосование")
@@ -559,17 +714,32 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         for (p in aliveP) {
             if (stopRequested) return
             checkPause()
-            val opts = aliveP.filter { it != p }
+            if (!p.alive) continue
+            val opts = aliveP.filter { it != p && it.alive }
+            if (opts.isEmpty()) continue
             val optNames = opts.joinToString(", ") { it.name }
-            val res = askAi(p, "Голосование тайное: другие не узнают, за кого ты. За кого голосуешь? Варианты: $optNames.\nФормат: {\"vote\":\"Имя\",\"reason\":\"коротко почему\",\"diary\":\"заметка\"}", null)
-            parseAndApplyNotes(p, res)
-            val voted = findByName(res?.vote, opts) ?: opts.randomOrNull()
+            val humanId = humanSeats[p.id]
+            var votedName = ""
+            var reason = ""
+            if (humanId != null) {
+                votedName = awaitHuman(humanId, "vote", "За кого голосуешь? Варианты: $optNames", opts.map { it.name })
+            } else {
+                val res = askAi(p, "Голосование тайное: другие не узнают, за кого ты. За кого голосуешь? Варианты: $optNames.\nФормат: {\"vote\":\"Имя\",\"reason\":\"коротко почему\",\"diary\":\"заметка\"}", null)
+                parseAndApplyNotes(p, res)
+                votedName = res?.vote ?: ""
+                reason = res?.reason ?: ""
+            }
+            val voted = findByName(votedName, opts) ?: opts.randomOrNull()
             if (voted != null) {
-                tally[voted.name] = (tally[voted.name] ?: 0) + 1
-                sayPriv(listOf(p), "твой голос: против ${voted.name}" + (res?.reason?.let { " — $it" } ?: ""), p.name, "day")
+                val weight = if (p.role == "mayor" || p.role == "executioner") 2 else 1
+                tally[voted.name] = (tally[voted.name] ?: 0) + weight
+                sayPriv(listOf(p), "твой голос: против ${voted.name}" + (if (reason.isNotBlank()) " — $reason" else ""), p.name, "day")
             }
         }
 
+        if (tally.isNotEmpty()) {
+            saySys("Голоса получили: " + tally.keys.joinToString(", ") + ". Кто за кого голосовал, никому не известно.")
+        }
         val maxVotes = tally.values.maxOrNull() ?: 0
         val top = tally.filter { it.value == maxVotes }.keys
         if (top.size == 1) {
@@ -579,108 +749,233 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
                 victim.alive = false
                 val showR = reveal.value == "1"
                 victim.dead = "день $day" + if (showR) ", был: ${roleName(victim.role)}" else ""
-                saySys("Город изгоняет: ${victim.name}" + if (showR) " (${roleName(victim.role)})" else "")
+                saySys(L.t("court_day") + victim.name + if (showR) " (${roleName(victim.role)})" else "")
             }
         } else {
             saySys("Голоса разделились (${top.joinToString(", ")}), никто не выбыл.")
         }
+        publishState()
     }
 
     private suspend fun nightPhase(players: List<Player>) {
         sayHead("🌙 Ночь $day")
         val aliveP = players.filter { it.alive }
-        val mafias = aliveP.filter { it.role == "mafia" || it.role == "don" }
-        val citizens = aliveP.filter { it.role != "mafia" && it.role != "don" }
+        val mafias = aliveP.filter { Roles.isMafiaLike(it.role) }
+        val others = aliveP.filter { !Roles.isMafiaLike(it.role) }
 
+        val blocked = mutableSetOf<Int>()
+        val healed = mutableSetOf<Int>()
+        val guarded = mutableSetOf<Int>()
         var victim: Player? = null
+        var mafiaKiller: Player? = null
+        var trapOn: Player? = null
         val picks = mutableListOf<String>()
 
-        for (m in mafias) {
+        // 1. Блоки: вор, гипнотизёр, любовница, бармен, вампир, адвокат
+        for (p in aliveP) {
+            val def = Roles.def(p.role)
+            if (def.act != Act.BLOCK) continue
             if (stopRequested) return
             checkPause()
-            val opts = citizens
-            val optNames = opts.joinToString(", ") { it.name }
-            val res = askAi(m, "Ночь $day. Выбери жертву среди: $optNames." + if (picks.isNotEmpty()) " Напарник уже предложил: ${picks.joinToString(", ")}." else "", null)
-            parseAndApplyNotes(m, res)
-            val t = findByName(res?.target, opts) ?: opts.randomOrNull()
+            val pool = if (Roles.isMafiaLike(p.role)) others else others.filter { it != p }
+            val t = nightPick(p, "Ночь $day. Кого отвлекаешь или обкрадываешь? Варианты: ", pool, false)
             if (t != null) {
-                victim = t
-                picks.add(t.name)
+                blocked.add(t.id)
+                sayPriv(listOf(p), "выбирает: ${t.name}", p.name, "night")
             }
-            sayPriv(mafias, "выбирает: ${t?.name}" + (res?.say?.let { " — «$it»" } ?: ""), m.name, "night")
         }
 
-        // Don check
-        val don = aliveP.find { it.role == "don" }
-        if (don != null) {
+        // 2. Мафия выбирает жертву
+        for (m in mafias) {
+            if (stopRequested) return
+            if (blocked.contains(m.id)) {
+                sayPriv(mafias, "${m.name} этой ночью заблокирован", m.name, "night")
+                continue
+            }
+            checkPause()
+            val lead = "Ночь $day. Выбери жертву среди: " + (if (picks.isNotEmpty()) "Напарник уже предложил: ${picks.joinToString(", ")}. " else "")
+            val t = nightPick(m, lead, others, false)
+            if (t != null) {
+                victim = t
+                mafiaKiller = m
+                picks.add(t.name)
+                sayPriv(mafias, "выбирает: ${t.name}", m.name, "night")
+            }
+        }
+
+        // 3. Дон ищет комиссара
+        val don = mafias.find { it.role == "don" }
+        if (don != null && !blocked.contains(don.id)) {
             if (stopRequested) return
             checkPause()
-            val opts = citizens
-            val optNames = opts.joinToString(", ") { it.name }
-            val res = askAi(don, "Ночь $day. Ищи комиссара: кого проверяешь? Варианты: $optNames.", null)
-            parseAndApplyNotes(don, res)
-            val t = findByName(res?.target, opts) ?: opts.randomOrNull()
+            val t = nightPick(don, "Ночь $day. Ищи комиссара, кого проверяешь среди: ", others, false)
             if (t != null) {
-                val isSheriff = t.role == "sheriff"
-                val resText = if (isSheriff) "КОМИССАР" else "не комиссар"
+                val resText = if (t.role == "sheriff") "КОМИССАР" else "не комиссар"
                 sayPriv(mafias, "дон проверяет: ${t.name} — $resText", don.name, "night")
                 mafias.forEach { it.known.add("Дон проверил в ночь $day: ${t.name} — $resText.") }
             }
         }
 
-        // Doctor
-        val doc = aliveP.find { it.role == "doctor" }
-        var saved: Player? = null
-        if (doc != null) {
+        // 4. Лечение, защита и ловушки
+        for (p in aliveP) {
+            val def = Roles.def(p.role)
+            if (def.act != Act.HEAL && def.act != Act.PROTECT && def.act != Act.TRAP) continue
+            if (blocked.contains(p.id)) continue
             if (stopRequested) return
             checkPause()
-            val opts = aliveP.filter { it.name != lastSaveName }
-            val optNames = opts.joinToString(", ") { it.name }
-            val res = askAi(doc, "Ночь $day. Кого лечишь? Варианты: $optNames.", null)
-            parseAndApplyNotes(doc, res)
-            saved = findByName(res?.target, opts) ?: opts.randomOrNull()
-            if (saved != null) lastSaveName = saved.name
-            sayPriv(listOf(doc), "лечит: ${saved?.name}", doc.name, "night")
-        }
-
-        // Sheriff
-        val sh = aliveP.find { it.role == "sheriff" }
-        if (sh != null) {
-            if (stopRequested) return
-            checkPause()
-            val opts = aliveP.filter { it != sh }
-            val optNames = opts.joinToString(", ") { it.name }
-            val res = askAi(sh, "Ночь $day. Кого проверяешь? Варианты: $optNames.", null)
-            parseAndApplyNotes(sh, res)
-            val t = findByName(res?.target, opts) ?: opts.randomOrNull()
-            if (t != null) {
-                val isMaf = t.role == "mafia" || t.role == "don"
-                val resText = if (isMaf) "МАФИЯ" else "не мафия"
-                sh.known.add("Проверка в ночь $day: ${t.name} — $resText.")
-                sayPriv(listOf(sh), "проверка: ${t.name} — $resText", sh.name, "night")
+            when (def.act) {
+                Act.HEAL -> {
+                    val pool = if (Roles.isMafiaLike(p.role)) aliveP.filter { Roles.isMafiaLike(it.role) } else aliveP.toList()
+                    val allowed = if (p.role == "doctor") pool.filter { it.name != lastSaveName } else pool
+                    val t = nightPick(p, "Ночь $day. Кого лечишь? Варианты: ", allowed, true)
+                    if (t != null) {
+                        healed.add(t.id)
+                        if (p.role == "doctor") lastSaveName = t.name
+                        sayPriv(listOf(p), "лечит: ${t.name}", p.name, "night")
+                    }
+                }
+                Act.PROTECT -> {
+                    val t = nightPick(p, "Ночь $day. Кого защищаешь? Варианты: ", aliveP.toList(), true)
+                    if (t != null) {
+                        guarded.add(t.id)
+                        sayPriv(listOf(p), "защищает: ${t.name}", p.name, "night")
+                    }
+                }
+                else -> {
+                    val t = nightPick(p, "Ночь $day. Где ставишь растяжку? Варианты: ", aliveP.toList(), true)
+                    if (t != null) {
+                        guarded.add(t.id)
+                        trapOn = t
+                        sayPriv(listOf(p), "ставит растяжку у: ${t.name}", p.name, "night")
+                    }
+                }
             }
         }
 
-        val showR = reveal.value == "1"
-        if (victim != null && victim != saved) {
-            victim.alive = false
-            victim.dead = "ночь $day" + if (showR) ", был: ${roleName(victim.role)}" else ""
-            saySys("Ночью убит: ${victim.name}" + if (showR) " (роль: ${roleName(victim.role)})" else "")
-        } else {
-            saySys("Этой ночью никто не погиб.")
+        // 5. Ветеран и снайпер: выстрел в любого гостя, независимо от роли
+        var shotVictim: Player? = null
+        var shooter: Player? = null
+        for (p in aliveP) {
+            val def = Roles.def(p.role)
+            if (def.act != Act.SHOT) continue
+            if (blocked.contains(p.id)) continue
+            if (stopRequested) return
+            checkPause()
+            val t = nightPick(p, "Ночь $day. Ты стреляешь: выбери цель, кем бы она ни была. Варианты: ", aliveP.toList(), false)
+            if (t != null) {
+                shotVictim = t
+                shooter = p
+                sayPriv(listOf(p), "стреляет: ${t.name}", p.name, "night")
+            }
         }
+
+        // 6. Проверки и слежка
+        for (p in aliveP) {
+            val def = Roles.def(p.role)
+            if (def.act != Act.CHECK_MAFIA && def.act != Act.CHECK_ROLE && def.act != Act.SPY) continue
+            if (Roles.isMafiaLike(p.role)) continue
+            if (blocked.contains(p.id)) continue
+            if (stopRequested) return
+            checkPause()
+            val t = nightPick(p, "Ночь $day. Кого проверяешь? Варианты: ", aliveP.toList(), false) ?: continue
+            when (def.act) {
+                Act.CHECK_MAFIA -> {
+                    val resText = if (Roles.isMafiaLike(t.role)) "МАФИЯ" else "не мафия"
+                    p.known.add("Проверка в ночь $day: ${t.name} — $resText.")
+                    sayPriv(listOf(p), "проверка: ${t.name} — $resText", p.name, "night")
+                }
+                Act.CHECK_ROLE -> {
+                    val resText = roleName(t.role)
+                    p.known.add("Проверка в ночь $day: ${t.name} — $resText.")
+                    sayPriv(listOf(p), "проверка: ${t.name} — $resText", p.name, "night")
+                }
+                else -> {
+                    p.known.add("Слежка в ночь $day: за ${t.name} кто-то приходил.")
+                    sayPriv(listOf(p), "слежка за ${t.name}", p.name, "night")
+                }
+            }
+        }
+
+        // 7. Разрешение смертей
+        val showR = reveal.value == "1"
+        val deaths = mutableListOf<Pair<Player, String>>()
+        fun addDeath(target: Player?, why: String) {
+            if (target == null) return
+            if (healed.contains(target.id) || guarded.contains(target.id)) return
+            if (deaths.any { it.first === target }) return
+            deaths.add(target to why)
+        }
+        addDeath(victim, "ночь $day")
+        if (shotVictim != null && shotVictim !== victim) addDeath(shotVictim, "ночь $day (выстрел)")
+
+        // Старейшина переживает первое ночное убийство
+        val finalDeaths = deaths.filter { pair ->
+            val p = pair.first
+            if (p.role == "elder" && !p.known.contains("ELDER_SAVE")) {
+                p.known.add("ELDER_SAVE")
+                sayPriv(listOf(p), "ты выжил благодаря стойкости", p.name, "night")
+                false
+            } else true
+        }
+
+        // Ловушка сапёра: убийца погибает сам
+        if (trapOn != null && mafiaKiller != null && victim === trapOn && mafiaKiller!!.alive) {
+            val k = mafiaKiller!!
+            if (!finalDeaths.any { it.first === k }) {
+                k.alive = false
+                k.dead = "ночь $day (растяжка)"
+                saySys("${k.name} попал в растяжку и погиб.")
+            }
+        }
+
+        if (finalDeaths.isEmpty()) {
+            saySys(L.t("nobody_died"))
+        } else {
+            for ((p, why) in finalDeaths) {
+                p.alive = false
+                p.dead = why + if (showR) ", был: ${roleName(p.role)}" else ""
+                saySys(L.t("night_kill") + p.name + if (showR) " (" + roleName(p.role) + ")" else "")
+            }
+            // Мститель забирает убийцу с собой
+            for ((p, _) in finalDeaths) {
+                if (Roles.def(p.role).act != Act.REVENGE) continue
+                val k = mafiaKiller ?: shooter
+                if (k != null && k.alive && !finalDeaths.any { it.first === k }) {
+                    k.alive = false
+                    k.dead = "ночь $day (месть)"
+                    saySys("${p.name} — ${roleName(p.role)}: забирает с собой ${k.name}.")
+                }
+            }
+        }
+        publishState()
+    }
+
+    /** Ночной выбор цели: человек отвечает кнопкой, ИИ думает сам. */
+    private suspend fun nightPick(actor: Player, lead: String, pool: List<Player>, allowSelf: Boolean): Player? {
+        val opts = if (allowSelf) pool else pool.filter { it != actor }
+        if (opts.isEmpty()) return null
+        val optNames = opts.joinToString(", ") { it.name }
+        val humanId = humanSeats[actor.id]
+        val answer: String = if (humanId != null) {
+            awaitHuman(humanId, "vote", lead + optNames, opts.map { it.name })
+        } else {
+            val res = askAi(actor, lead + optNames + ".\nФормат: {\"target\":\"Имя\",\"say\":\"реплика\",\"diary\":\"заметка\"}", null)
+            parseAndApplyNotes(actor, res)
+            res?.target ?: ""
+        }
+        return findByName(answer, opts) ?: opts.randomOrNull()
     }
 
     private fun checkWin(players: List<Player>): String? {
         val aliveP = players.filter { it.alive }
-        val mafiaCount = aliveP.count { it.role == "mafia" || it.role == "don" }
-        val citizenCount = aliveP.size - mafiaCount
-        return if (mafiaCount == 0) {
-            "🌷 Мирные победили: вся мафия выбыла"
-        } else if (mafiaCount >= citizenCount) {
-            "🖤 Мафия победила: мафии $mafiaCount, остальных $citizenCount"
-        } else {
-            null
+        val mafiaCount = aliveP.count { Roles.isMafiaLike(it.role) }
+        val citizenCount = aliveP.count { Roles.def(it.role).team == Team.CITY }
+        val maniac = aliveP.find { it.role == "maniac" }
+        return when {
+            mafiaCount == 0 && maniac == null && citizenCount > 0 -> L.t("win_city")
+            mafiaCount == 0 && maniac != null && aliveP.size == 1 -> L.t("win_maniac")
+            mafiaCount > 0 && mafiaCount >= citizenCount -> L.t("win_mafia") + ": " + mafiaCount
+            else -> null
         }
     }
 
@@ -688,6 +983,22 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         _gameOver.value = true
         _winText.value = text
         saySys(text)
+        // Итоговое раскрытие всех ролей после партии
+        val alive = _activePlayers.value.filter { it.alive }
+        val sb = StringBuilder()
+        sb.append(L.t("final_roles")).append(":\n")
+        _activePlayers.value.forEach { p ->
+            sb.append("• ").append(p.name).append(" — ").append(roleLabel(p.role))
+            if (!p.alive) sb.append(" ✝ ").append(p.dead)
+            sb.append("\n")
+        }
+        if (alive.isNotEmpty()) {
+            sb.append(if (L.lang == "en") "Alive: " else if (L.lang == "uk") "Живі: " else "Выжили: ")
+            sb.append(alive.joinToString(", ") { it.name })
+        }
+        finalReview = sb.toString()
+        saySys(finalReview)
+        publishState()
     }
 
     private suspend fun checkPause() {
@@ -700,11 +1011,50 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // --- AI Call Wrapper ---
+
+    /** Ответ модели вместе с диагностикой: токены, время, причина остановки. */
+    private data class ChatReply(
+        val text: String,
+        val pt: Int,
+        val ct: Int,
+        val fr: String?,
+        val ms: Long
+    )
+
+    private fun logDiag(who: String?, reply: ChatReply?, err: String?) {
+        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+        val list = _diagLogs.value.toMutableList()
+        list.add(
+            DiagLogItem(
+                time = time,
+                who = who,
+                ms = reply?.ms,
+                pt = reply?.pt,
+                ct = reply?.ct,
+                fr = reply?.fr,
+                empty = reply != null && reply.text.isBlank(),
+                bad = null,
+                err = err?.take(200)
+            )
+        )
+        while (list.size > 60) list.removeAt(0)
+        _diagLogs.value = list
+    }
+
+    fun clearDiag() {
+        _diagLogs.value = emptyList()
+    }
+
     private suspend fun askAi(p: Player, task: String, fallbackKey: String?): AiResponse? {
         currentWho = p.name
         _statusText.value = "⏳ ${p.name} · ${if (day > 0) "день $day" else ""}"
         
-        val pModel = resolveModel(p.model) ?: return null
+        val pModel = resolveModel(p.model)
+        if (pModel == null) {
+            saySys("⚠ " + L.t("model_main_none"))
+            stopRequested = true
+            return null
+        }
         val prov = pModel.first
         val modelName = pModel.second
 
@@ -716,8 +1066,13 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         if (think.value == "1") {
             _statusText.value = "🧠 ${p.name} думает..."
             val thoughtPrompt = buildPrompt(p, task.split("\nФормат")[0] + "\nСначала подумай. Если нужен полный текст крупного блока заметок, перечисли его id.\nФормат: {\"thoughts\":\"что ты думаешь...\",\"need_blocks\":[\"id\"]}", "", emptyList())
-            val rawTh = callChatCompletion(prov, modelName, thoughtPrompt, sys)
-            val parsedTh = parseJson(rawTh)
+            val thReply = try {
+                callChatCompletion(prov, modelName, thoughtPrompt, sys).also { logDiag(p.name, it, null) }
+            } catch (e: Exception) {
+                logDiag(p.name, null, e.message)
+                null
+            }
+            val parsedTh = parseJson(thReply?.text ?: "")
             if (parsedTh != null) {
                 th = parsedTh.thoughts?.take(700) ?: ""
                 parsedTh.need_blocks?.forEach { need.add(it) }
@@ -734,33 +1089,59 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         if (p.hist.size > 40) p.hist.removeAt(0)
 
         var tries = 0
+        var lastErr = ""
         while (tries < 3 && !stopRequested) {
             try {
-                val raw = callChatCompletion(prov, modelName, prompt, sys)
-                val parsed = parseJson(raw)
+                val reply = callChatCompletion(prov, modelName, prompt, sys)
+                logDiag(p.name, reply, null)
+                val parsed = parseJson(reply.text)
                 if (parsed != null) return parsed
-                if (fallbackKey != null) {
-                    return AiResponse(speech = raw.take(600), null, null, null, null, null, null, null, null, null, null, null)
+                val plain = reply.text.replace(Regex("<think>[\\s\\S]*?</think>"), "").trim()
+                if (fallbackKey != null && plain.isNotBlank()) {
+                    // Модель ответила текстом вместо JSON: вытаскиваем речь как можем
+                    if (fallbackKey == "speech") {
+                        val m = Regex("\"speech\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)").find(plain)
+                        val speech = m?.groupValues?.get(1)?.replace("\\n", "\n") ?: plain
+                        return AiResponse(speech.take(600), null, null, null, null, null, null, null, null, null, null, null)
+                    }
+                    return AiResponse(plain.take(600), null, null, null, null, null, null, null, null, null, null, null)
                 }
+                lastErr = if (reply.fr == "length") "ответ обрезан лимитом токенов (подними «Макс. токенов»)" else "пустой или неразборчивый ответ"
+                _statusText.value = "⚠ ${p.name}: $lastErr · повтор ${tries + 1}/3"
                 tries++
+                delay(1200)
             } catch (e: Exception) {
+                lastErr = e.message ?: "ошибка"
+                logDiag(p.name, null, lastErr)
+                _statusText.value = "⚠ ${p.name}: " + lastErr.take(70) + " · повтор ${tries + 1}/3"
                 tries++
-                delay(1000L * tries)
+                delay(if (lastErr.contains("429")) 5000 else 1200L * tries)
             }
         }
+        if (!stopRequested) saySys("⚠ ${p.name}: нет ответа модели ($lastErr), использован запасной вариант")
         return null
     }
 
-    private suspend fun callChatCompletion(prov: ProviderConfig, model: String, prompt: String, sys: String): String {
+    private suspend fun callChatCompletion(
+        prov: ProviderConfig,
+        model: String,
+        prompt: String,
+        sys: String,
+        retry: Boolean = false
+    ): ChatReply {
         val headers = mutableMapOf("Content-Type" to "application/json")
         if (prov.key.isNotBlank()) headers["Authorization"] = "Bearer ${prov.key.trim()}"
 
+        // Очистка кэша префикса: случайная метка в начале запроса
+        val nonce = if (prov.clearCache) "[id:" + java.util.UUID.randomUUID().toString().take(8) + "]\n" else ""
+
         val messages = mutableListOf<ChatMessage>()
-        if (sys.isNotBlank() && !prov.noSys) {
-            messages.add(ChatMessage("system", sys))
+        val useSys = sys.isNotBlank() && !prov.noSys
+        if (useSys) {
+            messages.add(ChatMessage("system", nonce + sys))
         }
         val userContent = if (sys.isNotBlank() && prov.noSys) "$sys\n\n$prompt" else prompt
-        messages.add(ChatMessage("user", userContent))
+        messages.add(ChatMessage("user", if (useSys) userContent else nonce + userContent))
 
         val tempVal = if (!prov.noTemp) temp.value.toDoubleOrNull() ?: 0.9 else null
         val maxT = maxTok.value.toIntOrNull()?.takeIf { it > 0 }
@@ -773,15 +1154,52 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
             max_completion_tokens = if (prov.mct) maxT else null
         )
 
+        // Таймаут из настроек (раньше он ни на что не влиял)
+        val sec = (tmo.value.toIntOrNull() ?: 120).coerceIn(10, 900).toLong()
+        val callClient = client.newBuilder()
+            .connectTimeout(sec, TimeUnit.SECONDS)
+            .readTimeout(sec, TimeUnit.SECONDS)
+            .writeTimeout(sec, TimeUnit.SECONDS)
+            .callTimeout(sec, TimeUnit.SECONDS)
+            .build()
+        val callApi = retrofit.newBuilder().client(callClient).build().create(OpenAiApi::class.java)
+
         val url = prov.url.trim().removeSuffix("/") + "/chat/completions"
-        val resp = api.chatCompletions(url, headers, request)
+        val t0 = System.currentTimeMillis()
+        val resp = callApi.chatCompletions(url, headers, request)
         if (!resp.isSuccessful) {
             val errBody = resp.errorBody()?.string() ?: ""
-            throw Exception("HTTP ${resp.code()} $errBody")
+            val low = errBody.lowercase()
+            if (resp.code() == 400 && !retry) {
+                // Провайдер не принимает часть параметров — выключаем и повторяем один раз
+                if (!prov.noTemp && tempVal != null && low.contains("temperature")) {
+                    prov.noTemp = true
+                    saveProvidersState()
+                    return callChatCompletion(prov, model, prompt, sys, true)
+                }
+                if (sys.isNotBlank() && !prov.noSys && (low.contains("system") || low.contains("developer"))) {
+                    prov.noSys = true
+                    saveProvidersState()
+                    return callChatCompletion(prov, model, prompt, sys, true)
+                }
+                if (maxT != null && (low.contains("max_tokens") || low.contains("max_completion_tokens"))) {
+                    prov.mct = !prov.mct
+                    saveProvidersState()
+                    return callChatCompletion(prov, model, prompt, sys, true)
+                }
+            }
+            throw Exception("HTTP ${resp.code()} " + errBody.take(160))
         }
-        val body = resp.body() ?: throw Exception("Empty response body")
-        val choice = body.choices?.firstOrNull() ?: throw Exception("No choices in response")
-        return choice.message?.content ?: ""
+        val body = resp.body() ?: throw Exception("пустой ответ провайдера")
+        val choice = body.choices?.firstOrNull() ?: throw Exception("в ответе нет choices")
+        val usage = body.usage
+        return ChatReply(
+            text = choice.message?.content ?: "",
+            pt = usage?.prompt_tokens ?: 0,
+            ct = usage?.completion_tokens ?: 0,
+            fr = choice.finish_reason,
+            ms = System.currentTimeMillis() - t0
+        )
     }
 
     private fun resolveModel(ref: String): Pair<ProviderConfig, String>? {
@@ -858,6 +1276,14 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
                     }.take(200)
                     setLine(p, "susp", target.name, "- ${target.name}: $comment")
                     A.add("🔎 ${target.name}: $comment")
+                }
+            }
+            r.quotes?.take(2)?.forEach { q ->
+                val target = findByName(q.who, _activePlayers.value)
+                if (target != null && target != p && !q.quote.isNullOrBlank()) {
+                    val line = "- ${target.name}: «${q.quote.take(200)}» — ${q.issue?.take(200) ?: ""}"
+                    addLine(p, "quotes", line)
+                    A.add("❝ цитата ${target.name}: «${q.quote.take(120)}»")
                 }
             }
             r.roles?.forEach { (k, v) ->
@@ -962,28 +1388,24 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
             ?: list.find { it.name.lowercase().contains(q) }
     }
 
-    private fun roleName(role: String) = when(role) {
-        "mafia" -> "Мафия"
-        "don" -> "Дон мафии"
-        "sheriff" -> "Комиссар"
-        "doctor" -> "Доктор"
-        else -> "Мирный"
-    }
+    private fun roleName(role: String) = Roles.title(role, L.lang)
 
-    private fun roleInfo(role: String) = when(role) {
-        "don" -> "Ты босс мафии: ночью выбираешь жертву вместе с мафией и дополнительно ищешь комиссара."
-        "mafia" -> "Ночью вы с напарниками выбираете жертву. Днём притворяйся мирным."
-        "sheriff" -> "Каждую ночь проверяешь одного игрока. Раскрывайся осторожно."
-        "doctor" -> "Каждую ночь спасаешь одного игрока (нельзя одного два раза подряд)."
-        else -> "Особых способностей нет. Ищи мафию по поведению."
-    }
+    /** Название роли для интерфейса и людей в комнате. */
+    fun roleLabel(role: String) = Roles.title(role, L.lang)
+
+    /** Описание роли для промпта. */
+    fun roleDesc(role: String) = Roles.desc(role, L.lang)
+
+    private fun roleInfo(role: String) = roleDesc(role)
 
     private fun speechTask(p: Player, r: Int, R: Int): String {
-        val mf = p.role == "mafia" || p.role == "don"
+        val mf = Roles.isMafiaLike(p.role)
         val g = guess.value == "1"
+        val roleHints = Roles.all.map { Roles.title(it.id, L.lang) }.distinct().joinToString("|")
         return "День $day, круг $r/$R. Твоя очередь говорить: 1–4 предложения." +
-                (if (mf) " Ты за мафию: не ищи мафию среди своих. В suspicions пиши ошибки других, кто похож на комиссара или доктора." else " В suspicions оцени игроков: 0 — доверяю, 10 — точно мафия.") +
-                "\nФормат: {\"speech\":\"текст\",\"suspicions\":{\"Имя\":{\"score\":0,\"comment\":\"почему\"}}," + (if (g) "\"roles\":{\"Имя\":\"Мафия|Дон|Комиссар|Доктор|Мирный\"}," else "") + "\"notes_ops\":[{\"block\":\"id\",\"op\":\"rewrite|append|clear|create|delete\",\"title\":\"для create\",\"text\":\"текст\"}],\"diary\":\"заметка\"}"
+                (if (mf) " Ты за мафию: не ищи мафию среди своих. В suspicions пиши ошибки и противоречия других, кто похож на комиссара или доктора, и кого удобно подставить. Про напарника тоже можно: где выгодно его утопить или тащить." else " В suspicions оцени игроков: 0 — доверяю, 10 — точно мафия.") +
+                "\nНеобязательно: цитата другого игрока и в чём проблема; чистка заметок через notes_ops, если блок разросся." +
+                "\nФормат: {\"speech\":\"текст\",\"suspicions\":{\"Имя\":{\"score\":0,\"comment\":\"почему\"}},\"quotes\":[{\"who\":\"Имя\",\"quote\":\"цитата\",\"issue\":\"проблема\"}]," + (if (g) "\"roles\":{\"Имя\":\"$roleHints\"}," else "") + "\"notes_ops\":[{\"block\":\"id\",\"op\":\"rewrite|append|clear|create|delete\",\"title\":\"для create\",\"text\":\"текст\"}],\"diary\":\"заметка за день\"}"
     }
 
     private fun saySys(t: String, pub: Boolean = true) {
@@ -1010,5 +1432,164 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         val player = _activePlayers.value.find { it.name == who }
         list.add(GameMessage(_i = list.size, ph = ph, d = day, t = t, pub = false, to = to.map { it.id }, wid = player?.id, who = who, th = player?.lastTh, inner = player?.lastInner))
         _messages.value = list
+    }
+
+    // ---------------------------------------------------------------- Локальный сервер и люди
+
+    /** Поднимает локальный сервер, создаёт комнату и ссылку для друзей. */
+    fun startServer() {
+        if (server != null) return
+        try {
+            val port = (serverPort.value.toIntOrNull() ?: 8080).coerceIn(1024, 65535)
+            val html = getApplication<Application>().assets.open("join.html").bufferedReader().use { it.readText() }
+            roomCode = LanServer.makeRoomCode()
+            val srv = LanServer({ html }, roomCode)
+            srv.onState = { buildState() }
+            srv.onJoin = { human ->
+                _humans.value = srv.humanList()
+                addLobby("", human.name + " — " + L.t("srv_running"), false)
+                publishState()
+            }
+            srv.onLeave = {
+                _humans.value = srv.humanList()
+                publishState()
+            }
+            srv.onChat = { human, text -> addLobby(human.name, text, false) }
+            srv.onSpeech = { human, text -> speechWait[human.id]?.complete(text) }
+            srv.onVote = { human, target -> voteWait[human.id]?.complete(target) }
+
+            val real = srv.start(port)
+            server = srv
+            _serverOn.value = true
+            val ip = NetUtil.lanIp()
+            _serverUrl.value = if (ip != null) "http://$ip:$real/room/$roomCode" else ""
+            _serverMsg.value = if (ip == null) L.t("srv_need_wifi") else L.t("srv_running")
+            _humans.value = srv.humanList()
+            publishState()
+        } catch (e: Exception) {
+            server = null
+            _serverOn.value = false
+            _serverMsg.value = L.t("srv_error") + (e.message ?: "")
+        }
+    }
+
+    fun stopServer() {
+        try { server?.stop() } catch (e: Exception) { }
+        server = null
+        _serverOn.value = false
+        _serverUrl.value = ""
+        _serverMsg.value = L.t("srv_stopped")
+        _humans.value = emptyList()
+    }
+
+    val room: String get() = roomCode
+
+    fun addLobby(who: String, text: String, mine: Boolean) {
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        val list = _lobby.value.toMutableList()
+        list.add(ChatLine(time, who, text, mine))
+        while (list.size > 200) list.removeAt(0)
+        _lobby.value = list
+    }
+
+    /** Хост пишет в лобби-чат: сообщение уходит всем людям в комнате. */
+    fun sendLobby(text: String) {
+        if (text.isBlank()) return
+        val who = if (L.lang == "en") "host" else "хост"
+        addLobby(who, text, true)
+        server?.broadcastChat(who, text)
+    }
+
+    /** Ждём ответа человека: речь или голос. Если молчит — автоход. */
+    private suspend fun awaitHuman(humanId: String, kind: String, prompt: String, options: List<String>): String {
+        val wait = CompletableDeferred<String>()
+        if (kind == "vote") voteWait[humanId] = wait else speechWait[humanId] = wait
+        server?.ask(humanId, kind, prompt, options, 45)
+        _statusText.value = "⏳ " + L.t("wait_human")
+        val res = withTimeoutOrNull(45_000L) { wait.await() }
+        speechWait.remove(humanId)
+        voteWait.remove(humanId)
+        return res ?: ""
+    }
+
+    // ---------------------------------------------------------------- Язык, роли, состояние
+
+    fun setLang(code: String) {
+        lang.value = code
+        L.lang = code
+        saveSettings()
+        publishState()
+    }
+
+    fun setDist(mode: String) {
+        dist.value = mode
+        saveSettings()
+    }
+
+    fun togglePickedRole(id: String) {
+        val list = pickedRoles.value.toMutableList()
+        if (list.contains(id)) list.remove(id) else list.add(id)
+        pickedRoles.value = list
+        saveSettings()
+    }
+
+    fun clearPickedRoles() {
+        pickedRoles.value = emptyList()
+        saveSettings()
+    }
+
+    fun publishState() {
+        val srv = server ?: return
+        try { srv.publish(buildState()) } catch (e: Exception) { }
+        for (h in srv.humanList()) {
+            if (h.roleId.isNotBlank() && h.seat >= 0) {
+                srv.sendRole(h.id, h.roleId, roleLabel(h.roleId), h.seat)
+            }
+        }
+    }
+
+    /** Состояние партии в JSON — его читает страница людей. */
+    private fun buildState(): String {
+        val over = _gameOver.value
+        val phase = if (over) "over" else if (_gameRunning.value) "running" else "lobby"
+        val sb = StringBuilder()
+        sb.append("{\"phase\":").append(LanServer.esc(phase))
+        sb.append(",\"day\":").append(day)
+        sb.append(",\"room\":").append(LanServer.esc(roomCode))
+        sb.append(",\"players\":[")
+        sb.append(_activePlayers.value.joinToString(",") { p ->
+            val showRole = over || (reveal.value == "1" && !p.alive)
+            val team = when {
+                Roles.isMafiaLike(p.role) -> "mafia"
+                Roles.def(p.role).team == Team.NEUTRAL -> "neutral"
+                else -> "city"
+            }
+            "{\"name\":" + LanServer.esc(p.name) +
+                    ",\"alive\":" + p.alive +
+                    ",\"role\":" + (if (showRole) LanServer.esc(roleLabel(p.role)) else "null") +
+                    ",\"team\":" + LanServer.esc(team) + "}"
+        })
+        sb.append("]")
+
+        val feed = _messages.value.filter { it.ph == "head" || it.pub || it.warn == true }.takeLast(60)
+        sb.append(",\"feed\":[")
+        sb.append(feed.joinToString(",") { m ->
+            val kind = when {
+                m.ph == "head" -> "head"
+                m.wid == null -> "sys"
+                else -> "msg"
+            }
+            val who = m.who
+            "{\"who\":" + (if (who == null) "null" else LanServer.esc(who)) +
+                    ",\"text\":" + LanServer.esc(m.t) +
+                    ",\"kind\":" + LanServer.esc(kind) + "}"
+        })
+        sb.append("]}")
+        return sb.toString()
+    }
+
+    override fun onCleared() {
+        stopServer()
+        super.onCleared()
     }
 }
