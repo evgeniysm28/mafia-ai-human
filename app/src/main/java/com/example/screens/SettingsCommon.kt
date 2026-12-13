@@ -211,7 +211,7 @@ fun <T> PagerList(
             item { Text(text = emptyText, color = MUT, fontSize = 13.sp, modifier = Modifier.padding(8.dp)) }
         } else {
             items(rows.size) { index ->
-                key(rowKey(rows[index])) { rowContent(rows[index]) }
+                rowContent(rows[index])
             }
         }
     }

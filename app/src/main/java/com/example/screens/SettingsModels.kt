@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import com.example.viewmodel.MafiaViewModel
  * Модели: единый список всех моделей с подписью, у какого провайдера она есть.
  * ☆ — основная, ☐ — в пул для раздачи, ⇄ — перенести к другому провайдеру, ✕ — скрыть.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelsSection(viewModel: MafiaViewModel, langTick: String) {
     val providers by viewModel.providers.collectAsState()

@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,7 @@ fun NickSection(viewModel: MafiaViewModel, langTick: String) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
         item {
             SCard(L.t("me_title")) {
-                LField(L.t("me_nick"), nick) { viewModel.setMyNick(it) }
+                LField(L.t("me_nick"), nick, { viewModel.setMyNick(it) })
                 Text(text = L.t("me_hint"), fontSize = 11.sp, color = MUT)
                 Text(
                     text = L.t("me_saved") + viewModel.nick,

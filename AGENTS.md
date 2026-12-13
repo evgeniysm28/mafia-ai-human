@@ -32,6 +32,8 @@
 - `ExposedDropdownMenu` — не отдельный импорт, а член скоупа `ExposedDropdownMenuBox`: импорт `androidx.compose.material3.ExposedDropdownMenu` даёт UNRESOLVED_IMPORT, вызывать можно только внутри лямбды бокса.
 - Строки кнопок собирай через `screens/Ui.kt → BtnRow(spacing = …)`, а не `Row(horizontalArrangement = …)`. Обычный Row сжимает кнопки до нулевой ширины, и подпись превращается в вертикальную «капсулу» на всю высоту. Внутрь `BtnRow` нельзя класть детей с `Modifier.weight()` — там остаётся обычный Row. Подписи кнопок держи с `maxLines = 1, softWrap = false`.
 - После любого изменения игрового состояния надо звать `publishState()`, иначе у людей в комнате останется старая картина.
+- `LField(label, value, onChange, password)` — лямбда передаётся третьим аргументом позиционно; хвостовая лямбда не работает (последний параметр `password: Boolean`).
+- Экраны настроек (`Settings*.kt`) лежат в пакете `com.example.screens` и не имеют общих wildcard-импортов: в каждом файле нужны свои `import androidx.compose.ui.Modifier` и `@OptIn(ExperimentalMaterial3Api::class)` там, где есть `menuAnchor()`/`ExposedDropdownMenu`.
 - Состояние для людей (`buildState()`) — JSON собирается руками через `LanServer.esc()`, разбор на клиенте простой: править обе стороны вместе.
 - Ссылка на комнату — локальная: `http://<lan-ip>:<порт>/room/<КОД>`, работает только в одной Wi-Fi сети. Интернет-ссылка потребует внешнего туннеля.
 - Голос — Opus-чанки браузеров, которые ретранслирует сервер (push-to-talk). ИИ голос не слышит, хост-приложение звук не играет.
