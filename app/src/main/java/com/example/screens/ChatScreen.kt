@@ -182,7 +182,7 @@ fun ChatScreen(viewModel: MafiaViewModel) {
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Далее ($leftCount)", color = Color(0xFF1a1530), fontWeight = FontWeight.Bold)
+                    Text("Далее ($leftCount)", color = Color(0xFF1a1530), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
                 Button(
                     onClick = { viewModel.nextStep() }, // will reveal all in a loop or set shownCount = messages.size
@@ -192,7 +192,7 @@ fun ChatScreen(viewModel: MafiaViewModel) {
                 ) {
                     Icon(Icons.Default.SkipNext, contentDescription = null)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Всё", color = Color(0xFFe8e4f7), fontWeight = FontWeight.Bold)
+                    Text("Всё", color = Color(0xFFe8e4f7), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
         }

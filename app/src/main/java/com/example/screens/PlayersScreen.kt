@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.viewmodel.MafiaViewModel
@@ -205,7 +206,7 @@ fun PlayersScreen(viewModel: MafiaViewModel) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Анкеты · в партии $activeCount из ${roster.size} (нужно 5–10)",
+                            text = "Анкеты · в партии $activeCount из ${roster.size} (нужно 5–16)",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFe8e4f7)
@@ -247,20 +248,45 @@ fun PlayersScreen(viewModel: MafiaViewModel) {
                                     Text(text = p.name.take(1), fontWeight = FontWeight.Bold, color = Color(0xFF1a1530))
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = p.name, fontWeight = FontWeight.Bold, color = Color(0xFFe8e4f7))
-                                    Text(text = p.look.ifBlank { "без описания" }, fontSize = 12.sp, color = Color(0xFF8f89b0))
+                                    Text(
+                                        text = p.name,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFe8e4f7),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = p.look.ifBlank { "без описания" },
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF8f89b0),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     if (p.rumor.isNotBlank()) {
-                                        Text(text = "💬 ${p.rumor}", fontSize = 11.sp, color = Color(0xFFb9a7f5))
+                                        Text(
+                                            text = "💬 ${p.rumor}",
+                                            fontSize = 11.sp,
+                                            color = Color(0xFFb9a7f5),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                     if (p.model.isNotBlank()) {
-                                        Text(text = "🤖 ${p.model}", fontSize = 11.sp, color = Color(0xFF8ec5f2))
+                                        Text(
+                                            text = "🤖 ${p.model}",
+                                            fontSize = 11.sp,
+                                            color = Color(0xFF8ec5f2),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    IconButton(onClick = { viewModel.togglePlayerOn(i) }) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                    IconButton(onClick = { viewModel.togglePlayerOn(i) }, modifier = Modifier.size(34.dp)) {
                                         Icon(
                                             if (p.on) Icons.Default.Check else Icons.Default.Add,
                                             contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
                                             tint = if (p.on) Color(0xFF8fd3b0) else Color(0xFF8f89b0)
                                         )
                                     }
@@ -272,11 +298,11 @@ fun PlayersScreen(viewModel: MafiaViewModel) {
                                         charInput = p.char
                                         styleInput = p.style
                                         modelInput = p.model
-                                    }) {
-                                        Icon(Icons.Default.Edit, contentDescription = null, tint = Color(0xFFb9a7f5))
+                                    }, modifier = Modifier.size(34.dp)) {
+                                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color(0xFFb9a7f5))
                                     }
-                                    IconButton(onClick = { viewModel.deletePlayer(i) }) {
-                                        Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFf48fb8))
+                                    IconButton(onClick = { viewModel.deletePlayer(i) }, modifier = Modifier.size(34.dp)) {
+                                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color(0xFFf48fb8))
                                     }
                                 }
                             }
@@ -330,9 +356,22 @@ fun PlayersScreen(viewModel: MafiaViewModel) {
                                     ) {
                                         Text(text = p.name.take(1), fontWeight = FontWeight.Bold, color = Color(0xFF1a1530), fontSize = 12.sp)
                                     }
-                                    Column {
-                                        Text(text = p.name, fontWeight = FontWeight.Bold, color = Color(0xFFe8e4f7), fontSize = 13.sp)
-                                        Text(text = p.look + if (p.alive) "" else " ✝", fontSize = 11.sp, color = Color(0xFF8f89b0))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = p.name,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFe8e4f7),
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = p.look + if (p.alive) "" else " ✝",
+                                            fontSize = 11.sp,
+                                            color = Color(0xFF8f89b0),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }

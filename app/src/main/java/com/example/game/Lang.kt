@@ -16,7 +16,7 @@ object L {
         "tab_players" to arrayOf("Игроки", "Гравці", "Players"),
         "tab_mind" to arrayOf("Разум", "Розум", "Mind"),
         "tab_roles" to arrayOf("Роли", "Ролі", "Roles"),
-        "tab_settings" to arrayOf("Настр.", "Налашт.", "Settings"),
+        "tab_settings" to arrayOf("Настройки", "Налаштування", "Settings"),
         "btn_start" to arrayOf("▶ Старт", "▶ Старт", "▶ Start"),
         "btn_resume" to arrayOf("▶ Продолжить", "▶ Продовжити", "▶ Resume"),
         "btn_pause" to arrayOf("⏸ Пауза", "⏸ Пауза", "⏸ Pause"),

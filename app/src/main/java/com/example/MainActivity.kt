@@ -38,9 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.game.L
+import com.example.screens.BtnRow
 import com.example.screens.ChatScreen
 import com.example.screens.LobbyScreen
 import com.example.screens.MindScreen
@@ -84,19 +86,25 @@ fun MafiaAppRoot(viewModel: MafiaViewModel) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                         .statusBarsPadding(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = L.t("app"),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFe8e4f7),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                }
 
+                BtnRow(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    spacing = 6.dp
+                ) {
                     Button(
                         onClick = {
                             if (gamePaused) viewModel.resumeAfterError() else viewModel.startNewGame()

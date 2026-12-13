@@ -50,6 +50,15 @@ button:disabled{opacity:.4}
   <span class="badge" id="conn">нет связи</span>
 </header>
 <main>
+  <div class="card" id="linkCard">
+    <h3>Есть ссылка от хоста?</h3>
+    <div class="row">
+      <input id="linkInput" placeholder="Вставь ссылку или код комнаты" autocapitalize="characters" autocomplete="off">
+      <button id="linkGo" style="flex:0 0 auto">Подключиться</button>
+    </div>
+    <div class="st" id="linkHint">Например: http://192.168.0.10:8080/room/AB12 — или просто код AB12.</div>
+  </div>
+
   <div class="card" id="joinCard">
     <h3>Вход в комнату</h3>
     <div class="row" style="margin-bottom:8px">
@@ -276,9 +285,39 @@ button:disabled{opacity:.4}
   }
 
   // ---------------------------------------------------------------- чат и голос
+  // ---------------------------------------------------------------- вход по ссылке
+  function connectByLink() {
+    var raw = $('linkInput').value.trim();
+    if (!raw) { $('linkInput').focus(); return; }
+
+    var m = raw.match(/room\/([A-Za-z0-9]{3,12})/);
+    var code = (m ? m[1] : raw.replace(/[^A-Za-z0-9]/g, '')).toUpperCase();
+    if (code.length < 3) {
+      $('linkHint').textContent = 'Не вижу код комнаты. Пример: http://192.168.0.10:8080/room/AB12';
+      return;
+    }
+
+    var origin = '';
+    try {
+      var u = new URL(raw);
+      if (u.protocol === 'http:' || u.protocol === 'https:') origin = u.origin;
+    } catch (e) { }
+
+    if (origin && origin !== location.origin) { location.href = origin + '/room/' + code; return; }
+    if (location.pathname.indexOf('/room/') !== 0) { location.href = location.origin + '/room/' + code; return; }
+
+    room = code;
+    $('room').textContent = 'комната ' + room;
+    $('linkHint').textContent = 'Код принят: ' + code + '. Впиши имя и входи.';
+    $('nick').focus();
+  }
+  $('linkGo').onclick = connectByLink;
+  $('linkInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') connectByLink(); });
+
   $('join').onclick = function () {
     var name = $('nick').value.trim();
     if (!name) { $('nick').focus(); return; }
+    if (room === '—' || room === '') { $('linkHint').textContent = 'Сначала вставь ссылку или код комнаты.'; $('linkInput').focus(); return; }
     connect(name);
   };
   $('nick').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('join').click(); });
