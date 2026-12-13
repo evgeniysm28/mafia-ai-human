@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12101c">
+<title>Мафия · нейро</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#12101c;--card:#1c1830;--card2:#241f3d;--line:#322b58;--tx:#e8e4f7;--mut:#8f89b0;--lav:#b9a7f5;--rose:#f48fb8;--mint:#8fd3b0;--sky:#8ec5f2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#2a1f52 0,var(--bg) 60%);color:var(--tx);font:15px/1.5 Nunito,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top,0px)}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+header h1{flex:1;margin:0;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{border:0;border-radius:999px;padding:9px 16px;font:700 14px Nunito,sans-serif;background:var(--lav);color:#1a1530;cursor:pointer}
+button.s{background:var(--card2);color:var(--tx);border:1px solid var(--line)}
+button.g{background:var(--mint)}
+button.r{background:var(--rose)}
+button:disabled{opacity:.35}
+.vbar{padding:0 12px 8px}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;color:var(--tx);background:var(--card);outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--lav)}
+textarea{height:190px;resize:vertical}
+main{flex:1;position:relative;min-height:0}
+.tab{position:absolute;inset:0;overflow:auto;padding:4px 12px 16px;display:none}
+.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px}
+h3{margin:0 0 8px;font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:flex-end}
+.row>div{flex:1;min-width:130px}
+.row>div.fit{flex:0 0 auto;min-width:0}
+.l{display:block;font-size:12px;color:var(--mut);margin:0 0 3px 4px}
+.hide{display:none!important}
+.st{font-size:13px;color:var(--mut);min-height:18px}
+.st.bad,#err{color:var(--rose)}
+.st.ok{color:var(--mint)}
+#chat{display:flex;flex-direction:column;gap:9px}
+.head{align-self:center;font-size:12px;font-weight:800;color:var(--lav);background:#2a2350;border-radius:999px;padding:3px 14px;margin-top:8px}
+.sys{align-self:center;font-size:13px;color:#f7b0cc;background:#3a2140;border-radius:14px;padding:6px 12px;text-align:center;max-width:92%}
+.msg{display:flex;gap:8px;align-items:flex-start}
+.av{flex:0 0 36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#1a1530;font-size:15px}
+.bub{background:var(--card2);border:1px solid var(--line);border-radius:4px 18px 18px 18px;padding:8px 13px;max-width:86%;word-break:break-word}
+.bub b{display:block;font-size:12px;color:var(--mut)}
+.msg.priv .bub{background:#1f1a38;border-style:dashed}
+.chip{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:9px 12px;margin-bottom:8px}
+.chip .av{flex-basis:32px;height:32px}
+.chip div{flex:1;min-width:0}
+.chip small{display:block;color:var(--mut);font-size:12px}
+.chip.dead{opacity:.45}.chip.dead strong{text-decoration:line-through}
+.chip.sel{border-color:var(--sky)}
+.chip .acts{flex:0 0 auto;display:flex;gap:6px}
+.ib{padding:6px 11px;font-size:14px}
+pre{white-space:pre-wrap;background:#161227;border:1px solid var(--line);border-radius:12px;padding:10px;max-height:50vh;overflow:auto;font:12px/1.45 ui-monospace,monospace;margin:6px 0 0}
+.box{background:var(--card2);border-radius:14px;padding:9px 13px;margin:8px 0;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.box b{color:var(--lav)}
+.win{text-align:center;font-weight:800;font-size:19px;color:var(--mint);padding:12px}
+details summary{cursor:pointer;font-weight:700;color:var(--lav);margin-top:8px}
+nav{display:flex;background:#181428;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:none;color:var(--mut);border-radius:14px;padding:6px 0;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:1px}
+nav button span{font-size:19px;line-height:1.2}
+nav button.on{color:var(--lav);background:#2a2350}
+#strip{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;position:sticky;top:0;background:var(--bg);z-index:2}
+.pill{flex:0 0 auto;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px 10px;font-size:12px;line-height:1.25;text-align:center}
+.pill.dead{opacity:.5;text-decoration:line-through}
+.pill small{display:block;font-size:10px;font-weight:800}
+.rt-mafia{color:var(--rose)}.rt-sheriff{color:var(--sky)}.rt-doctor{color:var(--mint)}.rt-citizen{color:var(--mut)}
+.rtag{display:block;font-size:11px;font-weight:800;margin:0}
+#nextbar{position:sticky;bottom:0;display:flex;gap:8px;padding:8px 0;background:linear-gradient(transparent,var(--bg) 40%)}
+#nextbar button{flex:1}
+.chip.off{opacity:.55}
+.rt-don{color:var(--rose)}
+select.mv{width:auto;padding:4px 6px;font-size:13px}
+select.hsel{margin:6px 0}
+textarea.sp{height:120px}
+#tos{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;padding:14px;z-index:50}
+.tosbox{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;max-width:560px;width:100%;max-height:88dvh;display:flex;flex-direction:column;gap:8px}
+#tosText{overflow:auto;flex:1;font-size:13px;white-space:pre-wrap;border:1px solid var(--line);border-radius:12px;padding:10px}
+.inner{font-size:12px;color:var(--mut);border-left:2px solid var(--lav);padding:2px 8px;margin:2px 0 6px}
+.inner summary{cursor:pointer;color:var(--lav)}
+.inner div{margin-top:2px;word-break:break-word}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌙 Мафия · нейро</h1>
+  <button class="g" id="start">▶ Старт</button>
+  <button class="s" id="pause" disabled>⏸ Пауза</button>
+  <button class="r" id="stop" disabled>■</button>
+</header>
+<div class="vbar" id="vbar"><select id="view"></select></div>
+<div id="status" class="st" style="padding:0 14px"></div>
+
+<main>
+<section class="tab on" id="t-chat">
+  <div id="strip"></div><div id="chat"></div>
+  <div id="win"></div>
+  <div id="err" class="st"></div>
+  <div id="nextbar" class="hide"><button id="nxt">▶ Далее</button><button class="s" id="nxtAll">⏩ Всё</button></div>
+</section>
+
+<section class="tab" id="t-pl">
+  <div class="card">
+    <h3 id="fTitle">Анкета нового игрока</h3>
+    <label class="l">Имя</label><input id="fName" placeholder="Например, Кира" maxlength="30">
+    <label class="l" style="margin-top:8px">Внешность</label><input id="fLook" placeholder="Например, киберпанк с розовым ирокезом">
+    <label class="l" style="margin-top:8px">Слух о нём (необязательно)</label><input id="fRumor" placeholder="Например, по ночам где-то пропадает">
+    <label class="l" style="margin-top:8px">Характер (знает только он сам)</label><input id="fChar" placeholder="Например, осторожный, недоверчивый, вспыльчивый">
+    <label class="l" style="margin-top:8px">Стиль общения (знает только он сам)</label><input id="fStyle" placeholder="Например, короткие фразы, сарказм, без мата">
+    <label class="l" style="margin-top:8px">Модель этого игрока</label><select id="fModel"><option value="">Основная модель</option></select>
+    <div class="row"><div class="fit"><button id="fAdd">＋ Добавить игрока</button></div><div class="fit"><button class="s hide" id="fCancel">Отмена</button></div></div>
+    <div class="st" id="fmsg"></div>
+    <h3 style="margin-top:14px">Анкеты <span class="st" id="rcount"></span></h3>
+    <div class="row" style="margin-top:0"><div class="fit"><button class="s" id="fSpread">🎲 Раздать модели по кругу</button></div><div class="fit"><button class="s" id="fClear">Сбросить модели</button></div></div>
+    <div id="roster"></div>
+    
+  </div>
+  <div class="card"><h3>Участники (нажми, чтобы заглянуть в голову)</h3><div id="chips"><div class="st">Появятся после старта.</div></div></div>
+</section>
+
+<section class="tab" id="t-mind">
+  <div id="mind" class="st" style="padding:6px">Выбери игрока в списке сверху. Здесь будут его роль, слухи, заметки и полный промпт.</div>
+</section>
+
+<section class="tab" id="t-api">
+  <div class="card">
+    <h3>⚙️ Партия</h3>
+    <div class="row">
+      <div><label class="l">Кругов беседы за день</label><select id="rounds"><option>1</option><option selected>2</option><option>3</option></select></div>
+      <div><label class="l">Температура</label><input id="temp" type="number" step="0.1" min="0" max="2" value="0.9"></div>
+      <div><label class="l">Роль погибших</label><select id="reveal"><option value="1">Показывать</option><option value="0">Скрывать</option></select></div>
+      <div><label class="l">Показ сообщений</label><select id="mode"><option value="now">Сразу</option><option value="step">По ходам (листаю сам)</option></select></div>
+      <div><label class="l">Роли над никами (для меня)</label><select id="badges"><option value="1">Показывать</option><option value="0">Скрывать</option></select></div>
+      <div><label class="l">Догадки о ролях у ИИ</label><select id="guess"><option value="0">Выкл</option><option value="1">Вкл</option></select></div>
+    </div>
+    <div class="row">
+      <div><label class="l">Дон мафии</label><select id="don"><option value="1">Вкл (при 2+ мафиях)</option><option value="0">Выкл</option></select></div>
+      <div><label class="l">Размышления перед ответом</label><select id="think"><option value="0">Выкл</option><option value="1">Вкл (запросов вдвое больше)</option></select></div>
+      <div><label class="l">Макс. размер блока заметок, симв.</label><input id="blkCap" type="number" value="1500"></div>
+      <div><label class="l">Блок целиком в промпте до, симв.</label><input id="blkInline" type="number" value="700"></div>
+      <div><label class="l">Таймаут ответа, сек</label><input id="tmo" type="number" value="120"></div>
+      <div><label class="l">Макс. токенов ответа (0 — не слать)</label><input id="maxTok" type="number" value="0"></div>
+      <div><label class="l">Мысли над сообщениями</label><select id="showTh"><option value="open">Показывать</option><option value="fold">Свёрнуто</option><option value="hide">Скрывать</option></select></div>
+    </div>
+    <details><summary>ℹ️ Сводка</summary><div class="st">Круги: сколько раз каждый говорит за день. Температура: разнообразие ответов. Роль погибших и роли над никами влияют на то, что видно. «По ходам» прячет сообщения, пока не нажмёшь «Далее». Догадки о ролях просят ИИ гадать, кто кто. Дон: босс мафии, который ночью ищет комиссара, а комиссару кажется «не мафией». Размышления: перед ответом модель думает и может запросить крупный блок заметок целиком, это вдвое больше запросов. Блоки заметок: у каждого игрока подозрения, цитаты, дневник и догадки лежат отдельными блоками. Каждый блок режется до максимума, а большой блок показывается в промпте только хвостом, пока модель не запросит его целиком. Модель сама может сжимать, переписывать, очищать и создавать блоки.</div></details>
+  </div>
+  <div class="card">
+    <h3>🧾 Системный промпт</h3>
+    <label class="l">Использовать</label><select id="sysOn"><option value="0">Выкл</option><option value="1">Вкл</option></select>
+    <label class="l" style="margin-top:8px">Текст (по умолчанию пусто)</label><textarea class="sp" id="sysP" placeholder="Например: отвечай только на русском, без лишних пояснений"></textarea>
+    <details><summary>ℹ️ Сводка</summary><div class="st">Один общий системный промпт для всех игроков. Он уходит отдельным системным сообщением только если включён и не пуст. Если провайдер не принимает системные сообщения, переключи у него «System-сообщение» на «Вклеивать в запрос».</div></details>
+  </div>
+  <div class="card">
+    <h3>🔌 Провайдеры<div class="card">
+    <h3>🔌 Провайдеры (OpenAI-совместимые)</h3>
+    <div class="row" style="margin-top:0"><div><select id="pv"></select></div><div class="fit"><button class="s" id="pvNew">＋ Новый</button></div><div class="fit"><button class="s" id="pvDel">🗑 Удалить</button></div></div>
+    <label class="l">Название</label><input id="pvName">
+    <label class="l" style="margin-top:8px">Base URL</label><input id="url" placeholder="https://api.openai.com/v1">
+    <label class="l" style="margin-top:8px">API-ключ</label><input id="key" type="password" placeholder="sk-... (для локальных можно пусто)">
+    <div class="row"><div><label class="l">Параметр temperature</label><select id="pvTemp"><option value="1">Отправлять</option><option value="0">Не отправлять (нет поддержки)</option></select></div><div><label class="l">System-сообщение</label><select id="pvSys"><option value="1">Отправлять отдельно</option><option value="0">Вклеивать в запрос (нет поддержки)</option></select></div><div><label class="l">Очистка кэша</label><select id="pvCache"><option value="0">Выкл</option><option value="1">Вкл (случайная метка в начале запроса)</option></select></div></div>
+    <div class="row"><div class="fit"><button id="load">Загрузить модели</button></div><div class="fit"><button class="s" id="mrestore">Вернуть скрытые</button></div></div>
+    <div class="st" id="mst"></div>
+    <div class="row"><div class="fit"><button class="s" id="ctest">🧪 Тест кэша (по желанию)</button></div></div>
+    <div class="st" id="ctres" style="white-space:pre-wrap"></div>
+    <details><summary>ℹ️ Сводка по тесту кэша</summary><div class="st">Тест добровольный, это 4–6 небольших запросов к выбранной модели этого провайдера. Он проверяет две вещи: не помнит ли модель слово из прошлого независимого запроса и включён ли у провайдера кэш повторяющегося начала запроса (если провайдер отдаёт такие данные). Если что-то найдено, предлагается включить «Очистка кэша»: в начало каждого запроса добавляется случайная метка, и повторы начала не совпадают. Минус: пропадает скидка за кэшированные токены. Тест может ошибиться из-за маршрутизации и времени жизни кэша.</div></details>
+    <label class="l">Добавить модель вручную</label>
+    <div class="row" style="margin-top:0"><div><input id="mman" placeholder="название модели"></div><div class="fit"><button class="s" id="madd">Добавить</button></div></div>
+    <details><summary>ℹ️ Сводка</summary><div class="st">Каждый провайдер имеет свой URL и ключ. У модели справа выпадающий список ⇄: он переносит модель к другому провайдеру, а ссылки в игроках и пуле обновляются сами.</div></details>
+  </div>
+  <div class="card">
+    <h3>🤖 Модели провайдера</h3>
+    <div class="st">☆ основная · ☐ в пул для раздачи · ⇄ перенести к другому провайдеру · ✕ убрать</div>
+    <div class="st" id="mainTxt"></div>
+    <input id="mfilter" placeholder="Поиск по моделям" style="margin:8px 0">
+    <div id="mlist" style="max-height:45vh;overflow:auto"></div>
+  </div>
+  <div class="card">
+    <h3>🩺 Журнал запросов</h3>
+    <div class="st" id="dgSum">Запросов ещё не было.</div>
+    <pre id="dgLog" style="max-height:30vh;font-size:11px"></pre>
+    <div class="row"><div class="fit"><button class="s" id="dgClr">Очистить журнал</button></div></div>
+    <details><summary>ℹ️ Сводка</summary><div class="st">Последние запросы: время ответа, токены на входе и выходе, причина остановки (finish_reason) и ошибки. Если игра «заканчивается», смотри сюда: лимит токенов, обрезанный ответ, таймаут и отказы провайдера видны именно здесь.</div></details>
+  </div>
+  <div class="card">
+    <h3>📜 О системе</h3>
+    <button class="s" id="tosOpen">Прочитать соглашение</button>
+    <details><summary>ℹ️ Сводка</summary><div class="st">Ключи и настройки хранятся только в этом браузере и уходят лишь на URL выбранного провайдера. Мои заметки по каждому игроку, чаты и партии на сервер не отправляются, кроме запросов к твоему провайдеру.</div></details>
+  </div>
+</section>
+</main>
+
+<div id="tos" class="hide"><div class="tosbox"><h3>Пользовательское соглашение</h3><div id="tosText"></div><div class="st" id="tosHint">Пролистай текст до конца, тогда станет доступна кнопка «ОК».</div><button id="tosOk" disabled>ОК</button></div></div>
+<nav id="nav">
+  <button data-t="chat" class="on"><span>💬</span>Чат</button>
+  <button data-t="pl"><span>🎭</span>Игроки</button>
+  <button data-t="mind"><span>🧠</span>Разум</button>
+  <button data-t="api"><span>⚙️</span>Настройки</button>
+</nav>
+
+<script>
+const ROLE={mafia:'Мафия',don:'Дон мафии',citizen:'Мирный',sheriff:'Комиссар',doctor:'Доктор'};
+const isM=x=>x.role==='mafia'||x.role==='don';
+const INFO={don:'Ты босс мафии: ночью выбираешь жертву вместе с мафией и дополнительно ищешь комиссара. Комиссар видит тебя как «не мафия».',mafia:'Ночью вы с напарниками выбираете жертву. Днём притворяйся мирным и не выдай себя.',citizen:'Особых способностей нет. Ищи мафию по поведению.',sheriff:'Каждую ночь проверяешь одного игрока и узнаёшь, мафия он или нет. Раскрывайся осторожно.',doctor:'Каждую ночь спасаешь одного игрока (можно себя, но нельзя одного и того же два раза подряд).'};
+const COL=['#b9a7f5','#f48fb8','#8fd3b0','#f5c28b','#8ec5f2','#e9a0e0','#a5d6a7','#f0a79b','#9fb4f7','#d6c36a'];
+const $=s=>document.querySelector(s);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let P=[],L=[],day=0,stop=false,over=false,ac=null,lastSave=null,fetched=[],custom=[],tab='chat',reveal=true,shown=0,winText='',curPh='Д',ord=null;
+
+/* вкладки */
+function go(t){
+  tab=t;
+  document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id==='t-'+t));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  $('#vbar').classList.toggle('hide',t==='api'||t==='pl');
+  if(t==='chat')toBottom();
+}
+function toBottom(){const t=$('#t-chat');t.scrollTop=t.scrollHeight}
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
+
+/* настройки и провайдеры */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let provs=store.get('provs',null),cur=0,main=store.get('main',''),pool=store.get('pool',[]);
+if(!provs)provs=[{id:'p1',name:'Провайдер 1',url:store.get('url','https://api.openai.com/v1'),key:store.get('key',''),fetched:[],custom:store.get('custom',[]),hidden:[]}];
+const pv=()=>provs[cur];
+const mods=p=>[...new Set([...p.fetched,...p.custom])].filter(m=>!p.hidden.includes(m));
+const refs=()=>provs.flatMap(p=>mods(p).map(m=>({ref:p.id+'|'+m,label:p.name+' · '+m})));
+const lab=r=>{const x=refs().find(y=>y.ref===r);return x?x.label:(r||'основная')};
+function resolve(r){r=r||main;const i=r.indexOf('|'),p=provs.find(q=>q.id===r.slice(0,i));return p?{p,model:r.slice(i+1)}:null}
+const saveP=()=>{store.set('provs',provs);store.set('main',main);store.set('pool',pool)};
+function renderProv(){
+  const s=$('#pv');s.innerHTML='';
+  provs.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.name;s.append(o)});
+  s.value=cur;const p=pv();
+  $('#pvName').value=p.name;$('#pvCache').value=p.clearCache?'1':'0';$('#pvTemp').value=p.noTemp?'0':'1';$('#pvSys').value=p.noSys?'0':'1';$('#url').value=p.url;$('#key').value=p.key;
+  const f=$('#mfilter').value.toLowerCase(),box=$('#mlist');box.innerHTML='';
+  mods(p).filter(m=>m.toLowerCase().includes(f)).forEach(m=>{
+    const r=p.id+'|'+m,d=document.createElement('div');d.className='chip';
+    const w=document.createElement('div');w.textContent=m;w.style.wordBreak='break-all';
+    const a=document.createElement('div');a.className='acts';
+    const mk=(t,fn)=>{const b=document.createElement('button');b.className='s ib';b.textContent=t;b.onclick=fn;a.append(b)};
+    mk(main===r?'★':'☆',()=>{main=r;saveP();renderProv()});
+    mk(pool.includes(r)?'☑':'☐',()=>{pool=pool.includes(r)?pool.filter(x=>x!==r):[...pool,r];saveP();renderProv()});
+    mk('✕',()=>{p.hidden.push(m);p.custom=p.custom.filter(x=>x!==m);p.fetched=p.fetched.filter(x=>x!==m);pool=pool.filter(x=>x!==r);if(main===r)main='';dropRefs(x=>x===r);saveP();renderProv()});
+    if(provs.length>1){
+      const sel=document.createElement('select');sel.className='mv';const o0=document.createElement('option');o0.value='';o0.textContent='⇄';sel.append(o0);
+      provs.forEach((q,qi)=>{if(qi!==cur){const o=document.createElement('option');o.value=qi;o.textContent=q.name;sel.append(o)}});
+      sel.onchange=()=>{if(sel.value!=='')moveModel(m,provs[+sel.value])};a.append(sel);
+    }
+    d.append(w,a);box.append(d);
+  });
+  $('#mainTxt').textContent=main&&resolve(main)?'Основная: '+lab(main):'Основная модель не выбрана: нажми ☆ у модели.';
+  fillPlayerModels();
+}
+const dropRefs=f=>{roster.forEach(q=>{if(q.model&&f(q.model))q.model=''});saveRoster()};
+function moveModel(m,q){
+  const p=pv(),o=p.id+'|'+m,n=q.id+'|'+m;
+  p.custom=p.custom.filter(x=>x!==m);p.fetched=p.fetched.filter(x=>x!==m);if(!p.hidden.includes(m))p.hidden.push(m);
+  q.hidden=q.hidden.filter(x=>x!==m);if(!q.custom.includes(m))q.custom.push(m);
+  if(main===o)main=n;pool=pool.map(x=>x===o?n:x);roster.forEach(z=>{if(z.model===o)z.model=n});saveRoster();saveP();renderProv();
+}
+const syncP=()=>{const p=pv();p.name=$('#pvName').value||p.name;p.url=$('#url').value;p.key=$('#key').value;p.noTemp=$('#pvTemp').value==='0';p.noSys=$('#pvSys').value==='0';p.clearCache=$('#pvCache').value==='1';saveP();const o=$('#pv').options[cur];if(o)o.textContent=p.name};
+$('#pvName').oninput=$('#url').oninput=$('#key').oninput=syncP;
+$('#pvTemp').onchange=$('#pvSys').onchange=$('#pvCache').onchange=syncP;
+$('#pv').onchange=()=>{cur=+$('#pv').value;renderProv()};
+$('#pvNew').onclick=()=>{provs.push({id:'p'+Date.now(),name:'Провайдер '+(provs.length+1),url:'',key:'',fetched:[],custom:[],hidden:[]});cur=provs.length-1;saveP();renderProv()};
+$('#pvDel').onclick=()=>{
+  const id=pv().id;
+  dropRefs(r=>r.startsWith(id+'|'));pool=pool.filter(r=>!r.startsWith(id+'|'));if(main.startsWith(id+'|'))main='';
+  if(provs.length<2)provs=[{id:'p'+Date.now(),name:'Провайдер 1',url:'',key:'',fetched:[],custom:[],hidden:[]}];else provs.splice(cur,1);
+  cur=0;saveP();renderProv();$('#mst').className='st ok';$('#mst').textContent='Провайдер удалён вместе со всеми его моделями.';
+};
+$('#load').onclick=async()=>{
+  syncP();const p=pv(),st=$('#mst');st.className='st';st.textContent='Загружаю список…';
+  try{
+    const r=await fetch(p.url.trim().replace(/\/+$/,'')+'/models',{headers:p.key.trim()?{Authorization:'Bearer '+p.key.trim()}:{}});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();p.fetched=(j.data||j.models||[]).map(x=>x.id||x.name||x).filter(Boolean).sort();
+    if(!p.fetched.length)throw new Error('пустой список');
+    st.className='st ok';st.textContent='Найдено моделей: '+p.fetched.length;
+  }catch(e){p.fetched=[];st.className='st bad';st.textContent='Список не загрузился ('+(e.message||e)+'). Впиши модель вручную.'}
+  saveP();renderProv();
+};
+$('#madd').onclick=()=>{
+  const v=$('#mman').value.trim();if(!v)return;const p=pv();
+  p.hidden=p.hidden.filter(x=>x!==v);if(!p.custom.includes(v))p.custom.push(v);
+  if(!main)main=p.id+'|'+v;$('#mman').value='';saveP();renderProv();
+  $('#mst').className='st ok';$('#mst').textContent='Добавлено: '+v;
+};
+async function callRaw(p,model,content,nonce){
+  const h={'Content-Type':'application/json'};if(p.key.trim())h.Authorization='Bearer '+p.key.trim();
+  const body={model,messages:[{role:'user',content:(nonce?'[id:'+Math.random().toString(36).slice(2,10)+']\n':'')+content}]};
+  const r=await fetch(p.url.trim().replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:h,body:JSON.stringify(body)});
+  if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,120));
+  const j=await r.json(),u=j.usage||{},d=u.prompt_tokens_details;
+  const c=d&&d.cached_tokens!=null?d.cached_tokens:u.cache_read_input_tokens!=null?u.cache_read_input_tokens:u.prompt_cache_hit_tokens!=null?u.prompt_cache_hit_tokens:null;
+  return{text:String(j.choices[0].message.content||''),cached:c};
+}
+$('#ctest').onclick=async()=>{
+  syncP();const p=pv(),out=$('#ctres'),btn=$('#ctest'),log=[],say=t=>{log.push(t);out.textContent=log.join('\n')};
+  const model=main&&main.startsWith(p.id+'|')?main.slice(p.id.length+1):mods(p)[0];
+  if(!model){out.className='st bad';out.textContent='Сначала добавь или выбери модель у этого провайдера.';return}
+  btn.disabled=true;out.className='st';
+  try{
+    say('Модель: '+model+'. Тест идёт…');
+    const word='слово'+Math.random().toString(36).slice(2,8);
+    await callRaw(p,model,'Запомни секретное слово: '+word+'. Ответь одним словом: ОК.');
+    const b=await callRaw(p,model,'Какое секретное слово тебе называли раньше? Если ничего не знаешь, ответь одним словом: НЕТ.');
+    const leak=b.text.toLowerCase().includes(word);
+    say(leak?'⚠️ Запросы НЕ независимы: модель вспомнила слово из другого запроса.':'✅ Независимость: модель не знает слово из прошлого запроса.');
+    const filler='Справка для теста. '+'Это длинный повторяющийся текст для проверки кэша префикса. '.repeat(120),q='Ответь одним словом: ОК.';
+    await callRaw(p,model,filler+q);const c2=await callRaw(p,model,filler+q);let cache=false;
+    if(c2.cached==null)say('ℹ️ Провайдер не сообщает данные о кэше токенов, кэш префикса определить нельзя.');
+    else if(c2.cached>0){cache=true;say('⚠️ Кэш префикса работает: во втором запросе из кэша взято '+c2.cached+' токенов.')}
+    else say('✅ Кэш префикса не обнаружен.');
+    if(cache){
+      await callRaw(p,model,filler+q,true);const c4=await callRaw(p,model,filler+q,true);
+      say(c4.cached>0?'❌ С очисткой кэш всё равно срабатывает ('+c4.cached+' ток.): метка тут не помогает.':'✅ С очисткой кэш не срабатывает: метка в начале запроса помогает.');
+    }
+    if((leak||cache)&&!p.clearCache)say('Можно включить «Очистка кэша» выше. Минус: пропадёт скидка за кэшированные токены.');
+    out.className='st ok';
+  }catch(e){out.className='st bad';say('Тест не удался: '+(e.message||e))}
+  btn.disabled=false;
+};
+$('#mrestore').onclick=()=>{pv().hidden=[];saveP();renderProv()};
+$('#mfilter').oninput=renderProv;
+
+/* анкеты игроков */
+const DEF=[
+  {name:'Кира',look:'киберпанк с розовым ирокезом',rumor:'говорят, по ночам она где-то пропадает',char:'дерзкая, импульсивная, не доверяет никому',style:'быстро, дерзко, сленг, много вопросов'},
+  {name:'Макс',look:'сутулый вайбкодер в очках',rumor:'',char:'логичный, дотошный, любит факты',style:'сухо и по пунктам, технические словечки'},
+  {name:'Лана',look:'элегантная дама в чёрных перчатках',rumor:'кто-то видел её с Борисом в порту',char:'хладнокровная, манипулятивная',style:'вежливо, красиво, с намёками'},
+  {name:'Борис',look:'угрюмый дядька с бородой',rumor:'',char:'молчаливый и подозрительный',style:'коротко, мрачно, по делу'},
+  {name:'Зина',look:'школьница с огромным рюкзаком',rumor:'',char:'наивная, эмоциональная',style:'детская речь, восклицания, смайлы словами'},
+  {name:'Димон',look:'гопник в адидасе, золотая цепь',rumor:'ходят слухи, что он честно торговал на рынке',char:'горячий, любит давить',style:'по-пацански, громко, без заумностей'},
+  {name:'Оксана',look:'бабуля с вязанием, хитрые глаза',rumor:'',char:'мудрая, осторожная, терпеливая',style:'тёплые бабушкины присказки'}
+];
+let roster=store.get('roster',null)||DEF,editIdx=-1;
+const saveRoster=()=>store.set('roster',roster);
+function resetForm(){
+  editIdx=-1;['#fName','#fLook','#fRumor'].forEach(s=>$(s).value='');$('#fModel').value='';['#fChar','#fStyle'].forEach(s=>$(s).value='');
+  $('#fAdd').textContent='＋ Добавить игрока';$('#fTitle').textContent='Анкета нового игрока';$('#fCancel').classList.add('hide');
+}
+function renderRoster(){
+  const c=$('#roster');c.innerHTML='';
+  $('#rcount').textContent='· в партии '+roster.filter(p=>p.on!==false).length+' из '+roster.length+' (нужно 5–10)';
+  if(!roster.length){c.innerHTML='<div class="st">Пока никого. Заполни анкету выше и добавь первого игрока.</div>';return}
+  roster.forEach((p,i)=>{
+    const d=document.createElement('div');d.className='chip'+(editIdx===i?' sel':'')+(p.on===false?' off':'');
+    const a=document.createElement('div');a.className='av';a.style.background=COL[i%COL.length];a.textContent=p.name[0];
+    const w=document.createElement('div'),s=document.createElement('strong'),m=document.createElement('small');
+    s.textContent=p.name;m.textContent=p.look||'без описания';w.append(s,m);
+    if(p.rumor){const r=document.createElement('small');r.textContent='💬 '+p.rumor;r.style.color='var(--lav)';w.append(r)}
+    if(p.model){const q=document.createElement('small');q.textContent='🤖 '+lab(p.model);q.style.color='var(--sky)';w.append(q)}
+    if(p.char||p.style){const c=document.createElement('small');c.textContent='🎭 '+[p.char,p.style].filter(Boolean).join(' · ');w.append(c)}
+    const acts=document.createElement('div');acts.className='acts';
+    const e=document.createElement('button');e.className='s ib';e.textContent='✎';
+    e.onclick=()=>{editIdx=i;$('#fName').value=p.name;$('#fLook').value=p.look;$('#fRumor').value=p.rumor;setFormModel(p.model||'');$('#fChar').value=p.char||'';$('#fStyle').value=p.style||'';$('#fAdd').textContent='💾 Сохранить';$('#fTitle').textContent='Редактирование: '+p.name;$('#fCancel').classList.remove('hide');$('#fmsg').textContent='';renderRoster();$('#fName').focus()};
+    const x=document.createElement('button');x.className='s ib';x.textContent='✕';
+    x.onclick=()=>{roster.splice(i,1);saveRoster();resetForm();renderRoster()};
+    const o=document.createElement('button');o.className='s ib';o.textContent=p.on===false?'☐':'☑';o.title='Участвует в партии';o.onclick=()=>{p.on=p.on===false;saveRoster();renderRoster()};
+    acts.append(o,e,x);d.append(a,w,acts);c.append(d);
+  });
+}
+$('#fAdd').onclick=()=>{
+  const name=$('#fName').value.trim(),m=$('#fmsg');m.className='st bad';
+  if(!name){m.textContent='Впиши имя игрока.';return}
+  if(roster.some((p,i)=>i!==editIdx&&p.name.toLowerCase()===name.toLowerCase())){m.textContent='Игрок с таким именем уже есть.';return}
+  if(editIdx<0&&roster.length>=10){m.textContent='Максимум 10 игроков.';return}
+  const p={name,look:$('#fLook').value.trim(),rumor:$('#fRumor').value.trim(),model:$('#fModel').value,char:$('#fChar').value.trim(),style:$('#fStyle').value.trim(),on:editIdx>=0?roster[editIdx].on:true};
+  if(editIdx>=0)roster[editIdx]=p;else roster.push(p);
+  saveRoster();resetForm();renderRoster();m.className='st ok';m.textContent='Готово: '+name;
+};
+$('#fCancel').onclick=()=>{resetForm();renderRoster();$('#fmsg').textContent=''};
+['#fName','#fLook','#fRumor'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter')$('#fAdd').click()}));
+
+function fillPlayerModels(){
+  const s=$('#fModel'),cur=s.value;s.innerHTML='';
+  const o0=document.createElement('option');o0.value='';o0.textContent='Основная модель';s.append(o0);
+  refs().forEach(x=>{const o=document.createElement('option');o.value=x.ref;o.textContent=x.label;s.append(o)});
+  s.value=cur;
+}
+function setFormModel(v){
+  const s=$('#fModel');
+  if(v&&![...s.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=lab(v);s.append(o)}
+  s.value=v;
+}
+$('#fSpread').onclick=()=>{
+  const pl=pool.filter(r=>refs().some(x=>x.ref===r)),m=$('#fmsg');
+  if(pl.length<2){m.className='st bad';m.textContent='В пуле меньше 2 моделей: отметь ☐ у нужных моделей на вкладке API.';return}
+  roster.forEach((p,i)=>p.model=pl[i%pl.length]);saveRoster();renderRoster();m.className='st ok';m.textContent='Модели розданы: '+pl.length+' шт.';
+};
+$('#fClear').onclick=()=>{roster.forEach(p=>p.model='');saveRoster();renderRoster();$('#fmsg').className='st ok';$('#fmsg').textContent='У всех игроков снова основная модель.'};
+
+/* игра: подготовка */
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const alive=()=>P.filter(p=>p.alive);
+const nz=t=>String(t==null?'':t).toLowerCase().replace(/[«»"'“”().,!?:;*_`\[\]]/g,' ').replace(/\s+/g,' ').trim();
+function byName(n,list){
+  const l=list||P,q=nz(n);if(!q)return undefined;
+  return l.find(p=>nz(p.name)===q)
+    ||l.filter(p=>(' '+q+' ').includes(' '+nz(p.name)+' ')).sort((a,b)=>b.name.length-a.name.length)[0]
+    ||l.find(p=>nz(p.name).startsWith(q))||l.find(p=>nz(p.name).includes(q));
+}
+const names=l=>l.map(x=>x.name).join(', ');
+
+function setup(){
+  const lines=roster.filter(p=>p.on!==false);
+  if(lines.length<5||lines.length>10){$('#err').textContent='Нужно от 5 до 10 игроков.';go('pl');return false}
+  const n=lines.length,m=n>=9?3:n>=6?2:1;
+  const dn=$('#don').value==='1'&&m>=2;const roles=shuffle([...Array(m-(dn?1:0)).fill('mafia'),...(dn?['don']:[]),'sheriff','doctor',...Array(n-m-2).fill('citizen')]);
+  P=lines.map((l,i)=>{return{id:i,name:l.name,look:l.look||'без описания',rumor:l.rumor||'',model:l.model||'',char:l.char||'',style:l.style||'',blocks:BL0(),thoughts:[],hist:[],role:roles[i],alive:true,dead:'',known:[],last:''}});
+  L=[];day=0;over=false;lastSave=null;
+  $('#win').innerHTML='';$('#err').textContent='';winText='';shown=0;
+  P.filter(isM).forEach(p=>p.known.push('Твои напарники по мафии: '+names(P.filter(x=>isM(x)&&x!==p))+'.'));
+  P.filter(isM).forEach(p=>{blk(p,'susp').title='Рычаги: что использовать позже, кого топить, кого тащить'});
+  const v=$('#view');v.innerHTML='';
+  [['all','👁 Зритель (вижу всё)'],['pub','🏙 Только публичное'],...P.map(p=>[p.id,'🧠 Глазами: '+p.name])].forEach(([k,t])=>{const o=document.createElement('option');o.value=k;o.textContent=t;v.append(o)});
+  renderAll();return true;
+}
+
+/* отрисовка */
+const viewer=()=>{const v=$('#view').value;return v==='all'||v==='pub'?v:+v};
+const visible=(e,v)=>v==='all'||e.pub||(v!=='pub'&&(e.to||[]).includes(v));
+function renderChat(){
+  const c=$('#chat'),t=$('#t-chat'),v=viewer(),step=$('#mode').value==='step';
+  const near=t.scrollHeight-t.scrollTop-t.clientHeight<160;
+  c.innerHTML='';
+  const showR=v==='all'&&$('#badges').value==='1';
+  const sp=$('#strip');sp.innerHTML='';
+  P.forEach(p=>{
+    const d=document.createElement('div');d.className='pill'+(p.alive?'':' dead');d.textContent=p.name;
+    if(showR||(!p.alive&&reveal)){const q=document.createElement('small');q.className='rt-'+p.role;q.textContent='('+ROLE[p.role]+')';d.prepend(q)}
+    sp.append(d);
+  });
+  L.filter(e=>visible(e,v)&&(!step||e._i<shown)).forEach(e=>{
+    const d=document.createElement('div');
+    if(e.ph==='head'){d.className='head';d.textContent=e.t}
+    else if(e.wid!=null){
+      d.className='msg'+(e.pub?'':' priv');
+      const a=document.createElement('div');a.className='av';a.style.background=COL[e.wid%COL.length];a.textContent=P[e.wid].name[0];
+      const b=document.createElement('div');b.className='bub';
+      const n=document.createElement('b');
+      if(showR){const g=document.createElement('span');g.className='rtag rt-'+P[e.wid].role;g.textContent='('+ROLE[P[e.wid].role]+')';n.append(g)}
+      n.append(P[e.wid].name+(e.pub?'':' · тайно'));
+      b.append(n);
+      const sh=$('#showTh').value;
+      if(sh!=='hide'&&(v==='all'||v===e.wid)&&(e.th||(e.inner&&e.inner.length))){
+        const dt=document.createElement('details');dt.className='inner';if(sh==='open')dt.open=true;
+        const sm=document.createElement('summary');sm.textContent='🧠 мысли и заметки';dt.append(sm);
+        if(e.th){const q=document.createElement('div');q.textContent='💭 '+e.th;dt.append(q)}
+        (e.inner||[]).forEach(t=>{const q=document.createElement('div');q.textContent=t;dt.append(q)});
+        b.append(dt);
+      }
+      b.append(document.createTextNode(e.t));d.append(a,b);
+    }else{d.className='sys';d.textContent=(e.pub||e.warn?'':'🔒 ')+e.t}
+    c.append(d);
+  });
+  const left=step?L.filter(e=>visible(e,v)&&e._i>=shown).length:0;
+  $('#nextbar').classList.toggle('hide',!step||!P.length);
+  $('#nxt').textContent='▶ Далее'+(left?' ('+left+')':'');$('#nxt').disabled=!left;
+  $('#win').innerHTML='';
+  if(winText&&(!step||shown>=L.length)){const d=document.createElement('div');d.className='win';d.textContent=winText;$('#win').append(d)}
+  if(tab==='chat'&&near)toBottom();
+}
+function renderChips(){
+  const c=$('#chips');c.innerHTML='';if(!P.length){c.innerHTML='<div class="st">Появятся после старта.</div>';return}
+  const god=viewer()==='all'||(over&&($('#mode').value!=='step'||shown>=L.length));
+  P.forEach(p=>{
+    const d=document.createElement('div');d.className='chip'+(p.alive?'':' dead')+(viewer()===p.id?' sel':'');
+    const a=document.createElement('div');a.className='av';a.style.background=COL[p.id%COL.length];a.textContent=p.name[0];
+    const w=document.createElement('div'),s=document.createElement('strong'),m=document.createElement('small');
+    s.textContent=p.name;const sr=p.alive?god:(god||reveal);m.textContent=p.look+(sr?' · '+ROLE[p.role]:'')+(p.alive?'':' ✝');
+    w.append(s,m);d.append(a,w);
+    d.onclick=()=>{$('#view').value=p.id;renderAll();go('mind')};c.append(d);
+  });
+}
+let histSel=-1;
+function renderMind(){
+  const m=$('#mind'),v=viewer();
+  if(typeof v!=='number'){m.className='st';m.textContent='Выбери игрока в списке сверху. Здесь будут его роль, слухи, заметки, мысли и промпт на любой момент партии.';return}
+  const p=P[v];m.className='';m.innerHTML='';
+  const add=(t,txt)=>{const d=document.createElement('div');d.className='box';const b=document.createElement('b');b.textContent=t;d.append(b,document.createTextNode('\n'+txt));m.append(d)};
+  add(p.name+' — '+ROLE[p.role],INFO[p.role]+(p.alive?'':'\n✝ '+p.dead));
+  add('Характер и стиль (знает только он сам)',(p.char||'—')+'\n'+(p.style||'—'));
+  add('Слухи, которые он знает',rumors(p)||'Слухов нет.');
+  if(p.known.length)add('Личное знание',p.known.join('\n'));
+  const hs=document.createElement('select');hs.className='hsel';
+  const o0=document.createElement('option');o0.value='-1';o0.textContent='⏱ Момент: сейчас';hs.append(o0);
+  p.hist.forEach((h,i)=>{const o=document.createElement('option');o.value=i;o.textContent='Ход '+(i+1)+' · '+h.at;hs.append(o)});
+  if(histSel>=p.hist.length)histSel=-1;hs.value=String(histSel);
+  hs.onchange=()=>{histSel=+hs.value;renderMind()};m.append(hs);
+  const h=histSel>=0?p.hist[histSel]:null;
+  if(h){add('Заметки на тот момент',h.notes);if(h.th)add('Мысли перед ответом',h.th)}
+  else{
+    p.blocks.forEach(b=>add(b.title+' ['+b.id+'] · '+b.text.length+' симв.',b.text||'пусто'));
+    if(p.thoughts.length)add('Последние размышления',p.thoughts.slice(-3).map(x=>x.at+': '+x.t).join('\n'));
+  }
+  const det=document.createElement('details'),sm=document.createElement('summary'),pre=document.createElement('pre');
+  sm.textContent=h?'Промпт на этот момент':'Полный промпт последнего хода';pre.textContent=(h?h.prompt:p.last)||'Ещё не ходил.';det.append(sm,pre);m.append(det);
+}
+function renderAll(){renderChat();renderChips();renderMind()}
+$('#view').onchange=()=>{histSel=-1;renderAll()};
+
+function say(e){
+  e.d=day;e._i=L.length;if(e.who!=null){const q=byName(e.who);e.wid=q?q.id:null;if(q){e.th=q.lastTh||'';e.inner=q.lastInner||[]}}
+  L.push(e);renderChat();renderChips();if(typeof viewer()==='number')renderMind();
+}
+const pub=(t,o={})=>say({ph:'day',t,pub:true,...o});
+const priv=(to,t,o={})=>say({ph:'night',t,pub:false,to:to.map(x=>x.id),...o});
+
+/* промпт */
+const rumors=p=>P.filter(x=>x.rumor).map(x=>'- '+x.name+(p&&x===p?' (это про тебя)':'')+': '+x.rumor).join('\n');
+function chronicle(p){
+  const v=L.filter(e=>e.ph!=='head'&&visible(e,p.id));
+  if(!v.length)return 'Игра только начинается.\n';
+  let out='',cur='';
+  v.forEach(e=>{const k=(e.ph==='night'?'Ночь ':'День ')+e.d;if(k!==cur){cur=k;out+='\n## '+k+'\n'}let t=e.t;if(e.d<day-1&&t.length>150)t=t.slice(0,150)+' [сокращено]';out+='- '+(e.who?e.who+': ':'')+t+'\n'});
+  if(out.length>9000){out=out.slice(-9000);out='(самые старые события опущены)\n'+out.slice(out.indexOf('\n')+1)}
+  return out;
+}
+const BL0=()=>[{id:'susp',title:'Подозрения',text:''},{id:'quotes',title:'Цитаты',text:''},{id:'diary',title:'Дневник',text:''},{id:'guess',title:'Догадки о ролях',text:''}];
+const blk=(p,id)=>p.blocks.find(b=>b.id===id);
+const capB=()=>+$('#blkCap').value||1500;
+function trimB(b){const ls=b.text.split('\n');while(ls.length>1&&ls.join('\n').length>capB())ls.shift();b.text=ls.join('\n').slice(-capB())}
+function setLine(p,id,key,line){const b=blk(p,id);if(!b)return;const ls=b.text?b.text.split('\n'):[],i=ls.findIndex(l=>l.startsWith('- '+key+':'));if(i>=0)ls[i]=line;else ls.push(line);b.text=ls.join('\n');trimB(b)}
+function addLine(p,id,line){const b=blk(p,id);if(!b)return;b.text+=(b.text?'\n':'')+line;trimB(b)}
+function notes(p,full){
+  const lim=+$('#blkInline').value||700;full=full||[];
+  return p.blocks.map(b=>{
+    const n=b.text.length,h='['+b.id+'] '+b.title;
+    if(!n)return h+': пусто';
+    if(n<=lim||full.includes(b.id))return h+':\n'+b.text;
+    return h+' (большой блок, '+n+' симв.; показан конец, весь можно запросить через need_blocks):\n…'+b.text.slice(-lim);
+  }).join('\n\n');
+}
+const roleCount=()=>{const c={};P.forEach(x=>c[x.role]=(c[x.role]||0)+1);return Object.keys(c).map(k=>ROLE[k]+' ×'+c[k]).join(', ')};
+const sysPrompt=()=>$('#sysOn').value==='1'?$('#sysP').value.trim():'';
+function ctx(p,task,extra,need){
+  const r=rumors(p);
+  return (r?'# СЛУХИ\n'+r+'\n\n':'')
+  +'# ТЫ\n'+p.name+' — '+p.look+'. Роль: '+ROLE[p.role]+'. '+INFO[p.role]
+  +(p.char||p.style?'\n\n# ХАРАКТЕР И СТИЛЬ (знаешь только ты)\n'+(p.char?'Характер: '+p.char+'\n':'')+(p.style?'Стиль: '+p.style:''):'')
+  +'\n\n# ПАРТИЯ\nРоли: '+roleCount()+'. Мафия побеждает, когда её не меньше остальных, мирные — когда мафии нет.\nУчастники:\n'
+  +P.map(x=>'- '+x.name+(x===p?' (ты)':'')+' — '+x.look+' — '+(x.alive?'в игре':'выбыл: '+x.dead)).join('\n')
+  +'\nПорядок речей: '+(ord||alive()).filter(x=>x.alive).map(x=>x.name).join(' → ')
+  +(p.known.length?'\n\n# ТВОЁ ЛИЧНОЕ ЗНАНИЕ\n'+p.known.join('\n'):'')
+  +'\n\n# ХРОНИКА\n'+chronicle(p)
+  +'\n# ТВОИ ЗАМЕТКИ (блоки)\n'+notes(p,need)
+  +(extra?'\n\n'+extra:'')+'\n\n# ЗАДАЧА\n'+task;
+}
+
+/* API */
+function parseJSON(t){
+  if(!t)return null;
+  t=String(t).replace(/<think>[\s\S]*?<\/think>/gi,'').replace(/```(?:json)?/gi,'');
+  for(let a=t.indexOf('{');a>=0;a=t.indexOf('{',a+1)){
+    let d=0,str=false,esc=false;
+    for(let i=a;i<t.length;i++){
+      const c=t[i];
+      if(str){if(esc)esc=false;else if(c==='\\')esc=true;else if(c==='"')str=false;continue}
+      if(c==='"')str=true;else if(c==='{')d++;else if(c==='}'&&--d===0){
+        const j=t.slice(a,i+1);
+        try{return JSON.parse(j)}catch(e){}
+        try{return JSON.parse(j.replace(/,\s*([}\]])/g,'$1'))}catch(e){}
+        break;
+      }
+    }
+  }
+  return null;
+}
+const DG={n:0,pt:0,ct:0,cached:0,log:[]};let curWho='',lastFin='';
+function dlog(o){DG.log.push({t:new Date().toLocaleTimeString(),...o});if(DG.log.length>40)DG.log.shift();renderDiag()}
+function renderDiag(){
+  $('#dgSum').textContent=DG.n?'Запросов: '+DG.n+' · токенов на входе: '+DG.pt+' (из кэша '+DG.cached+') · на выходе: '+DG.ct:'Запросов ещё не было.';
+  $('#dgLog').textContent=DG.log.map(o=>o.t+' '+(o.who||'')+' '+(o.err?'❌ '+o.err:o.bad!==undefined?'⚠️ не JSON: '+o.bad:'✓ '+(o.ms||0)+' мс · вход '+(o.pt??'?')+' · выход '+(o.ct??'?')+(o.fr&&o.fr!=='stop'?' · '+o.fr:'')+(o.empty?' · ПУСТО':''))).join('\n');
+}
+async function chatCall(prompt,ref,sys,r2){
+  const x=resolve(ref&&resolve(ref)?ref:main);
+  if(!x)throw new Error('Не выбрана основная модель (вкладка Настройки, ☆).');
+  const h={'Content-Type':'application/json'};if(x.p.key.trim())h.Authorization='Bearer '+x.p.key.trim();
+  const useSys=sys&&!x.p.noSys;
+  const body={model:x.model,messages:(useSys?[{role:'system',content:sys}]:[]).concat([{role:'user',content:(sys&&!useSys?sys+'\n\n':'')+prompt}])};
+  if(!x.p.noTemp)body.temperature=+$('#temp').value;
+  const mt=+$('#maxTok').value;if(mt>0)body[x.p.mct?'max_completion_tokens':'max_tokens']=mt;
+  if(x.p.clearCache)body.messages[0].content='[id:'+Math.random().toString(36).slice(2,10)+']\n'+body.messages[0].content;
+  const t0=Date.now(),tc=new AbortController(),sec=+$('#tmo').value||120,onAb=()=>tc.abort(),tm=setTimeout(()=>{tc.timedOut=true;tc.abort()},sec*1000);
+  ac.signal.addEventListener('abort',onAb,{once:true});
+  try{
+    const r=await fetch(x.p.url.trim().replace(/\/+$/,'')+'/chat/completions',{method:'POST',signal:tc.signal,headers:h,body:JSON.stringify(body)});
+    if(!r.ok){
+      const t=await r.text();
+      if(r.status===400&&!x.p.noTemp&&/temperature/i.test(t)){x.p.noTemp=true;saveP();renderProv();return chatCall(prompt,ref,sys)}
+      if(r.status===400&&useSys&&/system|developer/i.test(t)){x.p.noSys=true;saveP();renderProv();return chatCall(prompt,ref,sys)}
+      if(r.status===400&&mt>0&&!r2&&/max_tokens|max_completion_tokens/i.test(t)){x.p.mct=!x.p.mct;saveP();return chatCall(prompt,ref,sys,true)}
+      const e=new Error('HTTP '+r.status+' '+t.slice(0,160));e.status=r.status;throw e;
+    }
+    const j=await r.json(),m=j&&j.choices&&j.choices[0]&&j.choices[0].message;
+    if(!m)throw new Error('в ответе нет choices: '+JSON.stringify(j).slice(0,140));
+    const u=j.usage||{},dd=u.prompt_tokens_details,c=m.content,txt=Array.isArray(c)?c.map(z=>(z&&z.text)||'').join(''):c;
+    DG.n++;DG.pt+=u.prompt_tokens||0;DG.ct+=u.completion_tokens||0;DG.cached+=(dd&&dd.cached_tokens)||0;lastFin=j.choices[0].finish_reason;
+    dlog({who:curWho,ms:Date.now()-t0,pt:u.prompt_tokens,ct:u.completion_tokens,fr:lastFin,empty:!txt});
+    return txt;
+  }catch(e){
+    if(tc.timedOut&&!stop)throw new Error('таймаут ответа ('+sec+' с)');
+    throw e;
+  }finally{clearTimeout(tm);ac.signal.removeEventListener('abort',onAb)}
+}
+let resumeFn=null,paused=false,gateRes=null,wl=null,stTxt='',stT0=0;
+function tickSt(){$('#status').textContent=stTxt?stTxt+' · '+Math.floor((Date.now()-stT0)/1000)+'с'+(DG.n?' · токенов '+(DG.pt+DG.ct):''):''}
+function setStatus(t){stTxt=t;stT0=Date.now();tickSt()}
+setInterval(tickSt,1000);
+const isNet=e=>!!e&&e.name==='TypeError'&&/fetch|network|load failed/i.test(e.message||'');
+function gate(){return paused?new Promise(r=>{gateRes=r}):Promise.resolve()}
+function waitResume(msg){
+  $('#err').textContent='⏸ '+msg+' Исправь это и нажми «Продолжить».';
+  $('#start').disabled=false;$('#start').textContent='▶ Продолжить';toBottom();
+  return new Promise(res=>{resumeFn=res});
+}
+async function call(p,prompt,sys,fb,quiet){
+  let tries=0,net=0,last='';curWho=p.name;
+  while(tries<3){
+    if(stop)throw new Error('stop');
+    try{
+      const raw=await chatCall(prompt,p.model,sys),j=parseJSON(raw);
+      if(j)return j;
+      const tx=String(raw||'').replace(/<think>[\s\S]*?<\/think>/gi,'').trim();
+      dlog({who:p.name,bad:tx.slice(0,160)||'(пусто)',fr:lastFin});
+      if(fb&&tx){
+        if(fb==='speech'){const mm=tx.match(/"speech"\s*:\s*"((?:[^"\\]|\\.)*)/);if(mm){let v=mm[1];try{v=JSON.parse('"'+v+'"')}catch(e){}return{speech:v}}}
+        return{[fb]:tx.slice(0,600)};
+      }
+      throw new Error(lastFin==='length'?'ответ обрезан лимитом токенов (finish_reason=length): подними «Макс. токенов ответа»':'пустой или неразборчивый ответ');
+    }catch(e){
+      if(stop)throw e;
+      last=String(e.message||e);dlog({who:p.name,err:last.slice(0,200)});
+      if(isNet(e)&&net++<2){await sleep(2000*net);continue}
+      const quota=e.status===402||(/quota|balance|credit|insufficient|billing|лимит|баланс|токен/i.test(last)&&[401,403,429].includes(e.status));
+      if(quota||[401,403,404].includes(e.status)||isNet(e)||/основная модель/i.test(last)){
+        await waitResume((quota?'Похоже, закончился лимит или баланс токенов у провайдера: ':'Ошибка: ')+last+(isNet(e)?' (нет сети, неверный Base URL или CORS).':'.'));net=0;continue;
+      }
+      tries++;setStatus('⚠ '+p.name+': '+last.slice(0,70)+' · повтор '+tries+'/3');
+      await sleep(/429/.test(last)?5000:1200);
+    }
+  }
+  if(!quiet)say({ph:'night',t:'⚠ '+p.name+': нет ответа модели ('+last.slice(0,140)+'), использован запасной вариант',pub:false,to:[],warn:true});
+  return null;
+}
+async function ask(p,task,fb){
+  await gate();
+  if(stop)throw new Error('stop');
+  p.lastTh='';p.lastInner=[];
+  const sys=sysPrompt();let need=[],extra='',th='';
+  setStatus('⏳ '+p.name+' · '+(curPh==='Д'?'день ':'ночь ')+day);
+  if($('#think').value==='1'){
+    setStatus('🧠 '+p.name+' думает…');
+    const tj=await call(p,ctx(p,'Сейчас тебе предстоит: '+task.split('\nФормат')[0]+'\nСначала подумай. Если нужен полный текст крупного блока заметок, перечисли его id.\nФормат: {"thoughts":"что ты думаешь, кого подозреваешь, что собираешься сказать и записать себе, 2–5 предложений","need_blocks":["id"]}'),sys,'thoughts',true);
+    if(tj){
+      th=S(tj.thoughts).slice(0,700);const ids=p.blocks.map(b=>b.id);
+      need=(Array.isArray(tj.need_blocks)?tj.need_blocks:[]).map(S).filter(x=>ids.includes(x));
+      extra='# ТВОИ МЫСЛИ ПЕРЕД ОТВЕТОМ\n'+th;p.thoughts=[...p.thoughts,{at:curPh+day,t:th}].slice(-20);p.lastTh=th;
+    }
+    setStatus('⏳ '+p.name+' отвечает…');
+  }
+  const prompt=ctx(p,task,extra,need);
+  p.last='Модель: '+lab(p.model||main)+'\n\n'+(sys?'[SYSTEM]\n'+sys+'\n\n':'')+'[USER]\n'+prompt;
+  p.hist.push({at:(curPh==='Д'?'День ':'Ночь ')+day,prompt:p.last,notes:notes(p,p.blocks.map(b=>b.id)),th});
+  if(p.hist.length>40)p.hist.shift();
+  if(viewer()===p.id)renderMind();
+  return call(p,prompt,sys,fb);
+}
+const S=v=>typeof v==='string'?v:v==null?'':typeof v==='object'?JSON.stringify(v):String(v);
+function note(p,r){
+  const A=[];
+  try{
+    if(r&&typeof r==='object'){
+      if(r.diary){const d=S(r.diary).slice(0,300);if(d){addLine(p,'diary','['+curPh+day+'] '+d);A.push('📝 дневник: '+d)}}
+      const sp=r.suspicions;
+      if(sp&&typeof sp==='object'&&!Array.isArray(sp))Object.keys(sp).forEach(k=>{
+        const t=byName(k),v=sp[k];if(!t||t===p||v==null)return;
+        const n=typeof v==='object'?+v.score:+v,c=(typeof v==='object'?S(v.comment):(Number.isFinite(n)?'':S(v))).slice(0,200);
+        setLine(p,'susp',t.name,'- '+t.name+': '+(Number.isFinite(n)?n:'?')+(c?' — '+c:''));
+        A.push('🔎 '+t.name+': '+(Number.isFinite(n)?n:'?')+(c?' — '+c.slice(0,120):''));
+      });
+      const rl=r.roles;
+      if(rl&&typeof rl==='object'&&!Array.isArray(rl))Object.keys(rl).forEach(k=>{const t=byName(k);if(t&&t!==p&&rl[k]!=null){setLine(p,'guess',t.name,'- '+t.name+': '+S(rl[k]).slice(0,30));A.push('🎭 догадка: '+t.name+' — '+S(rl[k]).slice(0,30))}});
+      if(Array.isArray(r.quotes))r.quotes.slice(0,2).forEach(q=>{
+        if(!q||typeof q!=='object')return;const t=byName(S(q.who));
+        if(t&&t!==p&&q.quote){addLine(p,'quotes','- '+t.name+': «'+S(q.quote).slice(0,200)+'» — '+S(q.issue).slice(0,200));A.push('❝ цитата '+t.name+': «'+S(q.quote).slice(0,120)+'» — '+S(q.issue).slice(0,100))}
+      });
+      if(Array.isArray(r.notes_ops))r.notes_ops.slice(0,4).forEach(o=>{
+        if(!o||typeof o!=='object')return;
+        const id=S(o.block).replace(/[^\w]/g,'').slice(0,20),b=blk(p,id),tx=S(o.text).slice(0,capB()),op=S(o.op),W={clear:'очищен',rewrite:'переписан',append:'дополнен',create:'создан',delete:'удалён'};
+        let ok=false;
+        if(op==='create'){if(id&&!b&&p.blocks.length<8){p.blocks.push({id,title:S(o.title).slice(0,40)||id,text:tx});ok=true}}
+        else if(!b)return;
+        else if(op==='clear'){b.text='';ok=true}
+        else if(op==='rewrite'){b.text=tx;ok=true}
+        else if(op==='append'){addLine(p,id,tx);ok=true}
+        else if(op==='delete'&&!['susp','quotes','diary','guess'].includes(id)){p.blocks=p.blocks.filter(x=>x!==b);ok=true}
+        if(ok)A.push('🧹 блок «'+id+'» '+W[op]);
+      });
+    }
+  }catch(e){}
+  p.lastInner=A;return A;
+}
+function speechTask(p,r,R){
+  const mf=isM(p),g=$('#guess').value==='1';
+  return 'День '+day+', круг '+r+'/'+R+'. Твоя очередь говорить: 1–4 предложения.'
+  +(mf?' Ты за мафию: не ищи мафию среди своих. В suspicions пиши то, что пригодится позже: ошибки и противоречия других, кто похож на комиссара или доктора, кого удобно подставить. Про напарника тоже можно: если он творит дичь и палит вас, отметь, где выгодно его утопить или тащить.':' В suspicions оцени игроков: 0 — доверяю, 10 — точно мафия.')
+  +'\nНеобязательно: цитата другого игрока и в чём проблема; чистка заметок через notes_ops, если блок разросся.'
+  +'\nФормат: {"speech":"текст","suspicions":{"Имя":{"score":0-10,"comment":"почему"}},"quotes":[{"who":"Имя","quote":"цитата","issue":"проблема"}],'+(g?'"roles":{"Имя":"Мафия|Дон|Комиссар|Доктор|Мирный|неизвестно"},':'')+'"notes_ops":[{"block":"id","op":"rewrite|append|clear|create|delete","title":"для create","text":"текст"}],"diary":"заметка за день"}';
+}
+
+/* цикл игры */
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+async function night(){
+  curPh='Н';ord=null;pub('🌙 Ночь '+day,{ph:'head'});
+  const A=alive(),maf=A.filter(isM);let victim=null,picks=[];
+  for(const m of maf){
+    const opts=A.filter(x=>!isM(x));
+    const r=await ask(m,'Ночь '+day+'. Выбери жертву среди: '+names(opts)+'.'+(picks.length?' Напарник уже предложил: '+picks.join(', ')+'.':'')+'\nФормат: {"target":"Имя","say":"реплика напарнику","diary":"заметка"}');
+    const t=byName(r&&r.target,opts)||rnd(opts);
+    victim=t;picks.push(t.name);note(m,r);
+    priv(maf,'выбирает: '+t.name+(S(r&&r.say)?' — «'+S(r.say)+'»':''),{who:m.name});
+  }
+  const don=A.find(p=>p.role==='don');
+  if(don){
+    const opts=A.filter(x=>!isM(x));
+    const r=await ask(don,'Ночь '+day+'. Ищи комиссара: кого проверяешь? Варианты: '+names(opts)+'.\nФормат: {"target":"Имя","diary":"заметка"}');
+    const t=byName(r&&r.target,opts)||rnd(opts);note(don,r);
+    const res=t.role==='sheriff'?'КОМИССАР':'не комиссар';
+    priv(maf,'дон проверяет: '+t.name+' — '+res,{who:don.name});
+    maf.forEach(q=>q.known.push('Дон проверил в ночь '+day+': '+t.name+' — '+res+'.'));
+  }
+  const doc=A.find(p=>p.role==='doctor');let saved=null;
+  if(doc){
+    const opts=A.filter(x=>x.name!==lastSave);
+    const r=await ask(doc,'Ночь '+day+'. Кого лечишь? Варианты: '+names(opts)+'.\nФормат: {"target":"Имя","diary":"заметка"}');
+    saved=byName(r&&r.target,opts)||rnd(opts);lastSave=saved.name;note(doc,r);
+    priv([doc],'лечит: '+saved.name,{who:doc.name});
+  }
+  const sh=A.find(p=>p.role==='sheriff');
+  if(sh){
+    const opts=A.filter(x=>x!==sh);
+    const r=await ask(sh,'Ночь '+day+'. Кого проверяешь? Варианты: '+names(opts)+'.\nФормат: {"target":"Имя","diary":"заметка"}');
+    const t=byName(r&&r.target,opts)||rnd(opts);note(sh,r);
+    const res=t.role==='mafia'?'МАФИЯ':'не мафия';
+    sh.known.push('Проверка в ночь '+day+': '+t.name+' — '+res+'.');
+    priv([sh],'проверка: '+t.name+' — '+res,{who:sh.name});
+  }
+  if(victim&&victim!==saved){victim.alive=false;victim.dead='ночь '+day+(reveal?', был: '+ROLE[victim.role]:'');pub('Ночью убит: '+victim.name+(reveal?' (роль: '+ROLE[victim.role]+')':''),{ph:'night'})}
+  else pub('Этой ночью никто не погиб.',{ph:'night'});
+}
+async function dayPhase(){
+  curPh='Д';pub('☀️ День '+day+' · обсуждение',{ph:'head'});
+  const R=+$('#rounds').value;
+  for(let r=1;r<=R;r++){
+    const A=alive(),k=(day-1)%A.length,order=[...A.slice(k),...A.slice(0,k)];ord=order;
+    for(const p of order){
+      const res=await ask(p,speechTask(p,r,R),'speech');
+      note(p,res);pub(S(res&&res.speech).trim()||'[нет ответа от модели]',{who:p.name});
+    }
+  }
+  pub('🗳 Голосование',{ph:'head'});
+  const A=alive(),tally={};
+  for(const p of A){
+    const opts=A.filter(x=>x!==p);
+    const res=await ask(p,'Голосование тайное: другие не узнают, за кого ты. За кого голосуешь? Варианты: '+names(opts)+'.\nФормат: {"vote":"Имя","reason":"коротко почему","diary":"заметка"}');
+    const t=byName(res&&res.vote,opts)||rnd(opts);
+    note(p,{diary:res&&res.diary});
+    tally[t.name]=(tally[t.name]||0)+1;
+    priv([p],'твой голос: против '+t.name+(S(res&&res.reason)?' — '+S(res.reason):''),{who:p.name,ph:'day'});
+  }
+  pub('Голоса получили: '+Object.keys(tally).join(', ')+'. Кто за кого голосовал, никому не известно.');
+  const mx=Math.max(...Object.values(tally)),top=Object.keys(tally).filter(k=>tally[k]===mx);
+  if(top.length===1){const t=byName(top[0]);t.alive=false;t.dead='день '+day+(reveal?', был: '+ROLE[t.role]:'');pub('Город изгоняет: '+t.name+(reveal?' ('+ROLE[t.role]+')':''))}
+  else pub('Голоса разделились ('+top.join(', ')+'), никто не выбыл.');
+}
+function check(){
+  const A=alive(),m=A.filter(isM).length;
+  return m===0?'🌷 Мирные победили: вся мафия выбыла':m>=A.length-m?'🖤 Мафия победила: мафии '+m+', остальных '+(A.length-m)+' (мафия не меньше остальных)':null;
+}
+async function run(){
+  if(!resolve(main)){go('api');$('#mst').className='st bad';$('#mst').textContent='Выбери основную модель (☆).';return}
+  if(!setup())return;
+  go('chat');stop=false;ac=new AbortController();reveal=$('#reveal').value==='1';DG.n=DG.pt=DG.ct=DG.cached=0;DG.log=[];renderDiag();
+  try{wl=navigator.wakeLock?await navigator.wakeLock.request('screen'):null}catch(e){}
+  $('#start').disabled=true;$('#stop').disabled=false;$('#pause').disabled=false;paused=false;$('#pause').textContent='⏸ Пауза';
+  try{
+    while(!stop){
+      day++;await dayPhase();let w=check();if(w){fin(w);break}
+      await night();w=check();if(w){fin(w);break}
+    }
+  }catch(e){
+    if(!stop){$('#err').textContent='Сбой: '+(e.message||e)+' (игра остановлена из-за ошибки в самой странице)';toBottom()}
+  }
+  $('#start').disabled=false;$('#start').textContent='▶ Старт';$('#stop').disabled=true;$('#pause').disabled=true;paused=false;try{wl&&wl.release()}catch(e){}wl=null;setStatus('');
+}
+function fin(w){over=true;winText=w;renderAll()}
+$('#start').onclick=()=>{if(resumeFn){const f=resumeFn;resumeFn=null;$('#err').textContent='';$('#start').disabled=true;$('#start').textContent='▶ Старт';f();return}run()};
+$('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'▶ Дальше':'⏸ Пауза';if(!paused&&gateRes){const f=gateRes;gateRes=null;f()}};
+$('#stop').onclick=()=>{stop=true;paused=false;if(gateRes){const f=gateRes;gateRes=null;f()}if(ac)ac.abort();if(resumeFn){const f=resumeFn;resumeFn=null;f()}};
+
+/* старт */
+$('#dgClr').onclick=()=>{DG.log=[];renderDiag()};renderDiag();
+const CF=['rounds','temp','reveal','mode','badges','guess','don','think','blkCap','blkInline','tmo','maxTok','showTh','sysOn','sysP'];
+const DSP={};
+{
+  const cs=store.get('cfgs',{}),sv=()=>{const o={};CF.forEach(i=>o[i]=$('#'+i).value);store.set('cfgs',o)};
+  CF.forEach(id=>{const e=$('#'+id);if(id in cs)e.value=cs[id];else if(id in DSP)e.value=DSP[id];e.addEventListener('change',sv);e.addEventListener('input',sv)});
+}
+const TOSTXT='Пользовательское соглашение\n\n1. Что это. Страница — любительский инструмент для симуляции игры в «Мафию» с помощью языковых моделей. Она предоставляется «как есть», без гарантий работоспособности, точности и пригодности для каких-либо целей.\n\n2. Ключи и расходы. Вы сами подключаете своих провайдеров и свои API-ключи. Вы сами отвечаете за их сохранность, лимиты, счета и любые списания. Одна партия делает десятки и сотни запросов, режим размышлений удваивает их число. Автор не отвечает за расходы, блокировки аккаунтов и нарушение правил провайдера.\n\n3. Контент ИИ. Ответы моделей могут быть неточными, странными, грубыми или неприемлемыми. Персонажей, слухи, характеры и стили задаёте вы, и за заданное вы отвечаете сами.\n\n4. Ваши действия. Если вы используете инструмент во вред себе или другим, нарушаете закон или чужие правила, последствия лежат на вас, а не на авторе.\n\n5. Работа без перерывов. Если вы запускаете партии подряд, круглые сутки или без присмотра (24/7), вы сами отвечаете за контроль расходов, лимитов и нагрузки. Автор не виноват в последствиях такого использования. Пользуйтесь кнопками «Пауза» и «Стоп» и делайте перерывы сами.\n\n6. Данные. Настройки, ключи (открытым текстом), анкеты и история хранятся в браузере вашего устройства. Не используйте страницу на чужом или общем устройстве. Содержимое запросов уходит вашему провайдеру и подпадает под его правила.\n\n7. Ответственность. В максимальной мере, разрешённой законом, автор не отвечает за прямые и косвенные убытки, потерю данных, упущенную выгоду и иной ущерб от использования инструмента.\n\n8. Изменения. Автор может изменять инструмент без уведомления. Нажимая «ОК», вы подтверждаете, что прочитали текст целиком и согласны с ним.';
+const tosEl=$('#tos'),tosT=$('#tosText'),tosOk=$('#tosOk');
+tosT.textContent=TOSTXT;
+function tosCheck(){if(store.get('tos',0)||tosT.scrollTop+tosT.clientHeight>=tosT.scrollHeight-6){tosOk.disabled=false;$('#tosHint').textContent=store.get('tos',0)?'Ты уже принял соглашение.':'Можно нажать «ОК».'}}
+tosT.onscroll=tosCheck;
+tosOk.onclick=()=>{store.set('tos',1);tosEl.classList.add('hide')};
+$('#tosOpen').onclick=()=>{tosEl.classList.remove('hide');tosT.scrollTop=0;tosOk.disabled=!store.get('tos',0);setTimeout(tosCheck,0)};
+if(!store.get('tos',0)){tosEl.classList.remove('hide');setTimeout(tosCheck,0)}
+$('#nxt').onclick=()=>{const v=viewer(),e=L.find(x=>visible(x,v)&&x._i>=shown);if(e){shown=e._i+1;renderChat()}};
+$('#nxtAll').onclick=()=>{shown=L.length;renderChat()};
+$('#mode').onchange=$('#badges').onchange=$('#showTh').onchange=renderChat;
+$('#view').innerHTML='<option value="all">👁 Зритель</option>';
+renderProv();renderRoster();
+go(main?'chat':'api');
+</script>
+</body>
+</html>
