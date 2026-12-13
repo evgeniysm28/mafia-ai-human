@@ -134,6 +134,13 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
     private val _lobby = MutableStateFlow<List<ChatLine>>(emptyList())
     val lobby: StateFlow<List<ChatLine>> = _lobby.asStateFlow()
 
+    private val _settingsScreen = MutableStateFlow("menu")
+    val settingsScreen: StateFlow<String> = _settingsScreen.asStateFlow()
+
+    /** Ник игрока-человека (хозяина комнаты). */
+    private val _myNick = MutableStateFlow("")
+    val myNick: StateFlow<String> = _myNick.asStateFlow()
+
     // Providers & Roster
     private val _providers = MutableStateFlow<List<ProviderConfig>>(emptyList())
     val providers: StateFlow<List<ProviderConfig>> = _providers.asStateFlow()
@@ -186,7 +193,13 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         loadRoster()
     }
 
-    fun setTab(t: String) { _currentTab.value = t }
+    fun setTab(t: String) {
+        _currentTab.value = t
+        if (t != "api") _settingsScreen.value = "menu"
+    }
+
+    /** Подэкран внутри меню настроек: menu | prov | models | party | lang | roles | net | diag */
+    fun setSettingsScreen(s: String) { _settingsScreen.value = s }
     fun setViewer(v: String) { _selectedViewer.value = v }
     fun setMindPlayer(id: Int?) { _selectedMindId.value = id; _historySel.value = -1 }
     fun setHistorySel(idx: Int) { _historySel.value = idx }
@@ -209,6 +222,7 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         sysOn.value = prefs.getString("sysOn", "0") ?: "0"
         sysP.value = prefs.getString("sysP", "") ?: ""
         lang.value = prefs.getString("lang", "ru") ?: "ru"
+        _myNick.value = prefs.getString("myNick", "") ?: ""
         dist.value = prefs.getString("dist", "balanced") ?: "balanced"
         humansPlay.value = prefs.getString("humansPlay", "1") ?: "1"
         serverPort.value = prefs.getString("serverPort", "8080") ?: "8080"
@@ -237,6 +251,7 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
             putString("sysOn", sysOn.value)
             putString("sysP", sysP.value)
             putString("lang", lang.value)
+            putString("myNick", _myNick.value)
             putString("dist", dist.value)
             putString("humansPlay", humansPlay.value)
             putString("serverPort", serverPort.value)
@@ -1482,6 +1497,16 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         _humans.value = emptyList()
     }
 
+    /** Пересоздаёт комнату: новая случайная ссылка, старая перестаёт работать. */
+    fun newRoomLink() {
+        stopServer()
+        addLobby("", L.t("srv_new_link"), false)
+        startServer()
+        if (_serverOn.value && _serverUrl.value.isNotBlank()) {
+            addLobby("", L.t("srv_link") + ": " + _serverUrl.value, false)
+        }
+    }
+
     val room: String get() = roomCode
 
     fun addLobby(who: String, text: String, mine: Boolean) {
@@ -1495,7 +1520,7 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
     /** Хост пишет в лобби-чат: сообщение уходит всем людям в комнате. */
     fun sendLobby(text: String) {
         if (text.isBlank()) return
-        val who = if (L.lang == "en") "host" else "хост"
+        val who = nick
         addLobby(who, text, true)
         server?.broadcastChat(who, text)
     }
@@ -1513,6 +1538,16 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---------------------------------------------------------------- Язык, роли, состояние
+
+    /** Ник игрока — как его видят люди в лобби и комнате. */
+    val nick: String get() = _myNick.value.trim().ifBlank { L.t("me_host") }
+
+    fun setMyNick(v: String) {
+        if (_myNick.value == v.take(20)) return
+        _myNick.value = v.take(20)
+        saveSettings()
+        publishState()
+    }
 
     fun setLang(code: String) {
         lang.value = code
@@ -1556,6 +1591,7 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         sb.append("{\"phase\":").append(LanServer.esc(phase))
         sb.append(",\"day\":").append(day)
         sb.append(",\"room\":").append(LanServer.esc(roomCode))
+        sb.append(",\"host\":").append(LanServer.esc(nick))
         sb.append(",\"players\":[")
         sb.append(_activePlayers.value.joinToString(",") { p ->
             val showRole = over || (reveal.value == "1" && !p.alive)

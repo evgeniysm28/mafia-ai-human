@@ -67,9 +67,9 @@ fun RolesScreen(viewModel: MafiaViewModel) {
                     color = Color(0xFF8fd3b0)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BtnRow(spacing = 6.dp) {
                     OutlinedButton(onClick = { viewModel.clearPickedRoles() }) {
-                        Text(L.t("roles_clear"), color = Color(0xFFf48fb8), fontSize = 12.sp)
+                        Text(L.t("roles_clear"), color = Color(0xFFf48fb8), fontSize = 12.sp, maxLines = 1, softWrap = false)
                     }
                     Button(
                         onClick = { viewModel.setDist("manual") },
@@ -81,7 +81,7 @@ fun RolesScreen(viewModel: MafiaViewModel) {
                     ) { Text(L.t("dist_balanced"), color = if (dist == "balanced") Color(0xFF1a1530) else Color(0xFFe8e4f7), fontSize = 12.sp) }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BtnRow(spacing = 6.dp) {
                     FilterChip2(L.t("roles_all"), filter == "all") { filter = "all" }
                     FilterChip2(L.t("roles_mafia"), filter == "mafia") { filter = "mafia" }
                     FilterChip2(L.t("roles_city"), filter == "city") { filter = "city" }
@@ -132,7 +132,7 @@ fun FilterChip2(text: String, selected: Boolean, onClick: () -> Unit) {
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
         colors = ButtonDefaults.buttonColors(containerColor = if (selected) Color(0xFFb9a7f5) else Color(0xFF241f3d))
     ) {
-        Text(text = text, fontSize = 11.sp, color = if (selected) Color(0xFF1a1530) else Color(0xFFe8e4f7))
+        Text(text = text, fontSize = 11.sp, maxLines = 1, softWrap = false, color = if (selected) Color(0xFF1a1530) else Color(0xFFe8e4f7))
     }
 }
 

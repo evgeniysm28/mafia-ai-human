@@ -160,7 +160,7 @@ fun PlayersScreen(viewModel: MafiaViewModel) {
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BtnRow(spacing = 8.dp) {
                         Button(
                             onClick = {
                                 val trimmed = nameInput.trim()
@@ -212,12 +212,12 @@ fun PlayersScreen(viewModel: MafiaViewModel) {
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BtnRow(spacing = 8.dp) {
                         OutlinedButton(onClick = { viewModel.spreadModels() }) {
-                            Text("🎲 Раздать модели по кругу", color = Color(0xFFe8e4f7))
+                            Text("🎲 Раздать модели по кругу", color = Color(0xFFe8e4f7), maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(onClick = { viewModel.clearPlayerModels() }) {
-                            Text("Сбросить модели", color = Color(0xFFe8e4f7))
+                            Text("Сбросить модели", color = Color(0xFFe8e4f7), maxLines = 1, softWrap = false)
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))

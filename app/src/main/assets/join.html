@@ -196,6 +196,9 @@ button:disabled{opacity:.4}
       if (typeof state === 'string') state = JSON.parse(state);
     } catch (e) { return; }
 
+    // host — ник хозяина комнаты (из настроек приложения)
+    if (state.host) $('room').textContent = 'комната ' + room + ' · хост: ' + state.host;
+
     var ps = state.players || [];
     var host = $('players');
     host.innerHTML = '';
