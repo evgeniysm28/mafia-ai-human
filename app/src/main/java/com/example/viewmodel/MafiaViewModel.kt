@@ -119,6 +119,10 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
     val humansPlay = MutableStateFlow("1")
     val serverPort = MutableStateFlow("8080")
 
+    /** Публичный адрес (туннель вида cloudflared/ngrok) — чтобы заходили из других стран. */
+    val publicUrl = MutableStateFlow("")
+    private var realPort: Int = 8080
+
     private val _serverOn = MutableStateFlow(false)
     val serverOn: StateFlow<Boolean> = _serverOn.asStateFlow()
 
@@ -226,6 +230,7 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
         dist.value = prefs.getString("dist", "balanced") ?: "balanced"
         humansPlay.value = prefs.getString("humansPlay", "1") ?: "1"
         serverPort.value = prefs.getString("serverPort", "8080") ?: "8080"
+        publicUrl.value = prefs.getString("publicUrl", "") ?: ""
         val picked = prefs.getString("pickedRoles", null)
         if (picked != null) {
             pickedRoles.value = picked.split(",").filter { it.isNotBlank() }
@@ -255,6 +260,7 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
             putString("dist", dist.value)
             putString("humansPlay", humansPlay.value)
             putString("serverPort", serverPort.value)
+            putString("publicUrl", publicUrl.value)
             putString("pickedRoles", pickedRoles.value.joinToString(","))
             apply()
         }
@@ -1475,16 +1481,38 @@ class MafiaViewModel(application: Application) : AndroidViewModel(application) {
 
             val real = srv.start(port)
             server = srv
+            realPort = real
             _serverOn.value = true
-            val ip = NetUtil.lanIp()
-            _serverUrl.value = if (ip != null) "http://$ip:$real/room/$roomCode" else ""
-            _serverMsg.value = if (ip == null) L.t("srv_need_wifi") else L.t("srv_running")
+            refreshServerUrl()
+            _serverMsg.value = if (publicUrl.value.isNotBlank()) L.t("pub_active")
+            else if (NetUtil.lanIp() == null) L.t("srv_need_wifi") else L.t("srv_running")
             _humans.value = srv.humanList()
             publishState()
         } catch (e: Exception) {
             server = null
             _serverOn.value = false
             _serverMsg.value = L.t("srv_error") + (e.message ?: "")
+        }
+    }
+
+    /** Пересобирает ссылку для игроков: публичный адрес, иначе локальный IP. */
+    private fun refreshServerUrl() {
+        if (!_serverOn.value || roomCode.isBlank()) { _serverUrl.value = ""; return }
+        val pub = publicUrl.value.trim().trimEnd('/')
+        _serverUrl.value = if (pub.isNotBlank()) "$pub/room/$roomCode"
+        else NetUtil.lanIp()?.let { "http://$it:$realPort/room/$roomCode" } ?: ""
+    }
+
+    /** Публичный адрес из туннеля (https://…): включает подключение из других стран. */
+    fun setPublicUrl(v: String) {
+        var t = v.trim()
+        if (t.isNotEmpty() && !t.startsWith("http://") && !t.startsWith("https://")) t = "https://$t"
+        t = t.trimEnd('/')
+        publicUrl.value = t
+        saveSettings()
+        refreshServerUrl()
+        if (_serverOn.value) {
+            _serverMsg.value = if (t.isNotBlank()) L.t("pub_active") else L.t("srv_running")
         }
     }
 

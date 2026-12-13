@@ -34,6 +34,7 @@ fun NetSection(viewModel: MafiaViewModel, langTick: String) {
     val port by viewModel.serverPort.collectAsState()
     val humans by viewModel.humans.collectAsState()
     val humansPlay by viewModel.humansPlay.collectAsState()
+    val publicUrl by viewModel.publicUrl.collectAsState()
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
         item {
@@ -76,6 +77,30 @@ fun NetSection(viewModel: MafiaViewModel, langTick: String) {
                 FlagRow(L.t("srv_humans_play"), humansPlay == "1") {
                     viewModel.humansPlay.value = if (it) "1" else "0"
                     viewModel.saveSettings()
+                }
+            }
+        }
+
+        item {
+            SCard(L.t("pub_title")) {
+                LField(L.t("pub_field"), publicUrl, { viewModel.setPublicUrl(it) })
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = L.t("pub_hint"), fontSize = 11.sp, color = MUT)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = L.t("pub_note"), fontSize = 11.sp, color = MUT)
+                if (publicUrl.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "🌍 " + publicUrl + "/room/" + viewModel.room,
+                        fontSize = 12.sp,
+                        color = MINT
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    CopyShareRow(publicUrl + "/room/" + viewModel.room)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(onClick = { viewModel.setPublicUrl("") }) {
+                    Text(L.t("pub_clear"), color = ROSE, fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
             }
         }
