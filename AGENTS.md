@@ -28,6 +28,8 @@
 - `public/assets/aistudio/mafia-dark__4__422ad94b.html` — исходный веб-прототип (эталон промптов и логики), в рантайме не используется.
 
 ## Что важно знать при правках
+- `minSdk = 24`: не использовать API 26+ (`java.util.Base64`, `java.time` и т.п.) — компилятор промолчит, но приложение упадёт на Android 7. В `LanServer.kt` для этого есть свой `b64enc()`.
+- `ExposedDropdownMenu` — не отдельный импорт, а член скоупа `ExposedDropdownMenuBox`: импорт `androidx.compose.material3.ExposedDropdownMenu` даёт UNRESOLVED_IMPORT, вызывать можно только внутри лямбды бокса.
 - Строки кнопок собирай через `screens/Ui.kt → BtnRow(spacing = …)`, а не `Row(horizontalArrangement = …)`. Обычный Row сжимает кнопки до нулевой ширины, и подпись превращается в вертикальную «капсулу» на всю высоту. Внутрь `BtnRow` нельзя класть детей с `Modifier.weight()` — там остаётся обычный Row. Подписи кнопок держи с `maxLines = 1, softWrap = false`.
 - После любого изменения игрового состояния надо звать `publishState()`, иначе у людей в комнате останется старая картина.
 - Состояние для людей (`buildState()`) — JSON собирается руками через `LanServer.esc()`, разбор на клиенте простой: править обе стороны вместе.

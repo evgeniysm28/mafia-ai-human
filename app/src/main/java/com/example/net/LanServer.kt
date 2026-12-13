@@ -7,7 +7,6 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
-import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
@@ -212,7 +211,7 @@ class LanServer(
         val key = headers["sec-websocket-key"] ?: return false
         val magic = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         val sha = MessageDigest.getInstance("SHA-1").digest((key + magic).toByteArray(Charsets.UTF_8))
-        val accept = Base64.getEncoder().encodeToString(sha)
+        val accept = b64enc(sha)
         val resp = "HTTP/1.1 101 Switching Protocols\r\n" +
                 "Upgrade: websocket\r\n" +
                 "Connection: Upgrade\r\n" +
@@ -496,4 +495,29 @@ object NetUtil {
         } catch (e: Exception) { }
         return null
     }
+}
+
+// --- Base64 своими руками: java.util.Base64 требует Android 8+, а minSdk = 24 ---
+
+private const val B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+/** Кодирует байты в Base64 (стандартный алфавит, с '=' на хвосте). */
+private fun b64enc(data: ByteArray): String {
+    val out = StringBuilder((data.size + 2) / 3 * 4)
+    var i = 0
+    while (i < data.size) {
+        val b0 = data[i].toInt() and 0xFF
+        val b1 = if (i + 1 < data.size) data[i + 1].toInt() and 0xFF else -1
+        val b2 = if (i + 2 < data.size) data[i + 2].toInt() and 0xFF else -1
+        out.append(B64_CHARS[b0 shr 2])
+        out.append(B64_CHARS[((b0 and 0x03) shl 4) or (if (b1 >= 0) b1 shr 4 else 0)])
+        if (b1 >= 0) {
+            out.append(B64_CHARS[((b1 and 0x0F) shl 2) or (if (b2 >= 0) b2 shr 6 else 0)])
+        } else {
+            out.append('=')
+        }
+        if (b2 >= 0) out.append(B64_CHARS[b2 and 0x3F]) else out.append('=')
+        i += 3
+    }
+    return out.toString()
 }
